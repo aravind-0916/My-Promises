@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>My promises</title>
 <meta name="description" content="My promises: a couples' promise book. Write a promise, press your thumbprint, stamp your seal, and seal it in an envelope.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -46,7 +46,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .burst{position:fixed;z-index:95;pointer-events:none;font-size:20px;line-height:1;will-change:transform,opacity}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none;touch-action:pan-y}
+input,textarea,select{font-size:16px!important}
 </style>
+<script>
+/* lock the page: block pinch-zoom (iOS ignores user-scalable=no) and multi-finger pans */
+(function(){var o={passive:false};
+ ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},o)});
+ document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},o);
+})();
+</script>
 </head>
 <body>
 
@@ -251,7 +260,7 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
  <p class="pushState" id="pushState"></p>
  <div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair with partner</button></div>
  <div class="row" style="margin-top:8px"><input class="field" id="pairIn" placeholder="Paste a pairing link" autocomplete="off"><button type="button" class="ghost" id="pairGo" style="flex:0 0 auto">Pair</button></div>
- <div class="row" style="margin-top:8px"><input class="field" id="relayIn" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:14px"><button type="button" class="ghost" id="relaySave" style="flex:0 0 auto">Save</button></div>
+ <div class="row" style="margin-top:8px"><input class="field" id="relayIn" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false" ><button type="button" class="ghost" id="relaySave" style="flex:0 0 auto">Save</button></div>
  <span class="lab" style="margin-top:26px">Backup</span>
  <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
  <p class="hint" id="bkNote">Your promises live on this phone. Keep a backup in iCloud Drive.</p>

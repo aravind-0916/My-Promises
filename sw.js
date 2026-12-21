@@ -1,4 +1,4 @@
-const C='my-promises-v10';
+const C='my-promises-v11';
 const FILES=['./','index.html','app.js','sound.js','envelope.js','manifest.json','icon-180.png','icon-512.png'];
 const CACHE_HOSTS=[location.host,'fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
