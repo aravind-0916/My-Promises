@@ -1,0 +1,6 @@
+node_modules/
+test-results/
+playwright-report/
+worker/.dev.vars
+*.local.txt
+tests/screenshots/*.png

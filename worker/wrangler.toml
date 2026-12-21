@@ -1,0 +1,9 @@
+name = "my-promises-push"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://aravind-0916.github.io"
+
+# Secrets (set in the Cloudflare dashboard, never in this file):
+#   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY
