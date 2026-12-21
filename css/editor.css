@@ -1,0 +1,24 @@
+/* editor sheet #ed: steps, paper, ink pad (owner: editor) */
+textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28px;line-height:1.12}
+.dots{display:flex;justify-content:center;gap:6px;margin:0 0 10px}
+.dots i{width:7px;height:7px;border-radius:9px;background:rgba(245,227,195,.2);transition:background .3s}
+.dots i.on{width:22px;background:#eec3aa}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:4px}
+.opts button{min-height:42px;border-radius:12px;padding:0 4px;font-size:13px;background:transparent;color:var(--muted);line-height:1.1;font-weight:600}
+.opts button[aria-pressed=true]{background:rgba(245,227,195,.14);color:var(--champ)}
+.step{display:none}.step.on{display:block;animation:slide .2s ease}
+@keyframes slide{from{opacity:0;transform:translateX(16px)}}
+.quote{font-family:var(--hand);font-size:24px;line-height:1.15;text-align:center;color:var(--champ);padding:2px 8px 10px;overflow-wrap:anywhere;max-height:100px;overflow:auto;margin:0}
+.paper{position:relative;border-radius:20px;overflow:hidden;background:var(--paper);background-image:radial-gradient(120% 80% at 50% 0%,#fffaf2,transparent 70%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(234,217,198,.6) 27px 28px);box-shadow:inset 0 0 0 1px #ecdcc8,0 14px 30px rgba(0,0,0,.35)}
+.paper canvas{display:block;width:100%;height:min(42dvh,320px);touch-action:none}
+.paper .ph{position:absolute;left:16px;right:118px;top:12px;margin:0;font-family:var(--hand);font-size:24px;line-height:1.1;color:#a27d72;pointer-events:none}
+.inkpad{position:absolute;right:12px;bottom:12px;width:96px;min-height:0;height:68px;border-radius:14px;padding:7px;background:linear-gradient(160deg,#cfa889,#8b6247);box-shadow:0 6px 14px rgba(60,30,20,.35),inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;gap:3px}
+.inkpad span{flex:1;border-radius:8px;background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--ink2) 60%,#fff),var(--ink2) 60%);box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
+.inkpad small{font-size:9px;color:#fff3e6;font-weight:800;letter-spacing:.14em}
+.paper[data-p=ink] .inkpad{animation:nudge 1.3s ease-in-out infinite}
+.inkpad.inked span{animation:press .35s ease}
+@keyframes nudge{50%{transform:translateY(-5px) scale(1.04)}}
+@keyframes press{50%{transform:scale(.88);filter:brightness(1.3)}}
+.stampfx{position:absolute;width:124px;height:124px;pointer-events:none;will-change:transform,opacity}
+.tools{display:flex;justify-content:flex-end;margin-top:8px}
+.tools button{min-height:36px;font-size:13px;padding:0 14px}

@@ -15,6 +15,10 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="css/sheets.css">
+<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/stage.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
@@ -59,6 +63,7 @@ input,textarea,select{font-size:16px!important}
 </head>
 <body>
 
+<!-- AREA:splash (owner: startup) -->
 <!-- ================= SPLASH ================= -->
 <style>
 #splash{position:fixed;inset:0;z-index:100;background:#0b0709;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .6s ease;cursor:pointer}
@@ -88,6 +93,7 @@ sp.addEventListener('click',end);requestAnimationFrame(frame)}
 </script>
 
 <div class="dust" id="dust" aria-hidden="true"></div>
+<!-- AREA:balloons (owner: visuals) -->
 <style>
 #balloons{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
 .bal{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -98,6 +104,7 @@ main button,main .stat,main .reminder,main .item,main .banner,main input{pointer
 </style>
 <div id="balloons" aria-hidden="true"></div>
 
+<!-- AREA:home (owner: home) -->
 <!-- ================= HOME ================= -->
 <style>
 main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 18px calc(120px + env(safe-area-inset-bottom))}
@@ -174,50 +181,10 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
 <button class="fab gold" id="addBtn"><span style="font-size:20px">✎</span> Write a promise</button>
 
 <!-- ================= SHEETS ================= -->
-<style>
-.veil{position:fixed;inset:0;z-index:19;background:rgba(5,3,4,.66);opacity:0;pointer-events:none;transition:opacity .2s}
-.veil.open{opacity:1;pointer-events:auto}
-.sheet{position:fixed;z-index:21;left:0;right:0;bottom:var(--kb,0px);margin:0 auto;max-width:620px;max-height:calc(var(--vh,100dvh)*.94);visibility:hidden;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:linear-gradient(180deg,#221a1d,#161012);color:var(--ink);border-radius:30px 30px 0 0;border:1px solid var(--line);border-bottom:0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));transform:translate3d(0,105%,0);transition:transform .26s cubic-bezier(.2,.9,.25,1);will-change:transform}
-.sheet.open{transform:translate3d(0,0,0);visibility:visible}
-.sheet:not(.open){transition:transform .26s cubic-bezier(.2,.9,.25,1),visibility 0s .26s}
-.grab{width:40px;height:5px;border-radius:9px;background:rgba(245,227,195,.25);margin:0 auto 10px}
-.shead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.shead h2{flex:1;font-size:26px;text-align:center;color:var(--champ)}
-.shead .round{width:40px;height:40px;min-height:40px;background:rgba(245,227,195,.08);color:var(--champ);font-size:18px}
-.shead .hid{visibility:hidden}
-.lab{display:block;font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
-input[type=date].field{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:48px;text-align:left}
-.field{width:100%;max-width:100%;border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:rgba(255,255,255,.04);color:var(--ink)}
-textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28px;line-height:1.12}
-.row{display:flex;gap:10px;margin-top:18px}.row>*{flex:1}
-.hint{font-size:13px;color:var(--muted);margin:10px 0 0;text-align:center}
-.dots{display:flex;justify-content:center;gap:6px;margin:0 0 10px}
-.dots i{width:7px;height:7px;border-radius:9px;background:rgba(245,227,195,.2);transition:background .3s}
-.dots i.on{width:22px;background:#eec3aa}
-.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:4px}
-.opts button{min-height:42px;border-radius:12px;padding:0 4px;font-size:13px;background:transparent;color:var(--muted);line-height:1.1;font-weight:600}
-.opts button[aria-pressed=true]{background:rgba(245,227,195,.14);color:var(--champ)}
-.step{display:none}.step.on{display:block;animation:slide .2s ease}
-@keyframes slide{from{opacity:0;transform:translateX(16px)}}
-.quote{font-family:var(--hand);font-size:24px;line-height:1.15;text-align:center;color:var(--champ);padding:2px 8px 10px;overflow-wrap:anywhere;max-height:100px;overflow:auto;margin:0}
-.paper{position:relative;border-radius:20px;overflow:hidden;background:var(--paper);background-image:radial-gradient(120% 80% at 50% 0%,#fffaf2,transparent 70%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(234,217,198,.6) 27px 28px);box-shadow:inset 0 0 0 1px #ecdcc8,0 14px 30px rgba(0,0,0,.35)}
-.paper canvas{display:block;width:100%;height:min(42dvh,320px);touch-action:none}
-.paper .ph{position:absolute;left:16px;right:118px;top:12px;margin:0;font-family:var(--hand);font-size:24px;line-height:1.1;color:#a27d72;pointer-events:none}
-.inkpad{position:absolute;right:12px;bottom:12px;width:96px;min-height:0;height:68px;border-radius:14px;padding:7px;background:linear-gradient(160deg,#cfa889,#8b6247);box-shadow:0 6px 14px rgba(60,30,20,.35),inset 0 1px 0 rgba(255,255,255,.35);display:flex;flex-direction:column;gap:3px}
-.inkpad span{flex:1;border-radius:8px;background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--ink2) 60%,#fff),var(--ink2) 60%);box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
-.inkpad small{font-size:9px;color:#fff3e6;font-weight:800;letter-spacing:.14em}
-.paper[data-p=ink] .inkpad{animation:nudge 1.3s ease-in-out infinite}
-.inkpad.inked span{animation:press .35s ease}
-@keyframes nudge{50%{transform:translateY(-5px) scale(1.04)}}
-@keyframes press{50%{transform:scale(.88);filter:brightness(1.3)}}
-.stampfx{position:absolute;width:124px;height:124px;pointer-events:none;will-change:transform,opacity}
-.tools{display:flex;justify-content:flex-end;margin-top:8px}
-.tools button{min-height:36px;font-size:13px;padding:0 14px}
-.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.pushState{font-size:13px;color:var(--muted);margin:0 0 8px;text-align:left}.pushState b{color:var(--champ)}
-</style>
+<!-- AREA:shell (owner: integration) -->
 <div class="veil" id="veil" aria-hidden="true"></div>
 
+<!-- AREA:editor (owner: editor) -->
 <form class="sheet" id="ed" novalidate aria-labelledby="edTitle">
  <div class="grab"></div>
  <div class="shead"><button type="button" class="round" id="edBack" aria-label="Back">‹</button><h2 id="edTitle">A new promise</h2><button type="button" class="round" id="edClose" aria-label="Close">✕</button></div>
@@ -246,6 +213,7 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
  <p class="hint" id="edHint"></p>
 </form>
 
+<!-- AREA:settings (owner: settings; the Notifications block is owned by push) -->
 <form class="sheet" id="st" aria-labelledby="stTitle">
  <div class="grab"></div>
  <div class="shead"><button type="button" class="round hid" tabindex="-1">‹</button><h2 id="stTitle">Settings</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
@@ -256,16 +224,20 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
  <div class="row"><button type="submit" class="gold">Save</button></div>
  <span class="lab" style="margin-top:26px">Open a letter you received</span>
  <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
+ <!-- AREA:push-settings (owner: push) -->
  <span class="lab" style="margin-top:26px">Notifications</span>
  <p class="pushState" id="pushState"></p>
  <div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair with partner</button></div>
  <div class="row" style="margin-top:8px"><input class="field" id="pairIn" placeholder="Paste a pairing link" autocomplete="off"><button type="button" class="ghost" id="pairGo" style="flex:0 0 auto">Pair</button></div>
  <div class="row" style="margin-top:8px"><input class="field" id="relayIn" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false" ><button type="button" class="ghost" id="relaySave" style="flex:0 0 auto">Save</button></div>
+ <div id="stMount"></div><!-- modules append their own settings sections here, in load order -->
+ <!-- /AREA:push-settings -->
  <span class="lab" style="margin-top:26px">Backup</span>
  <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
  <p class="hint" id="bkNote">Your promises live on this phone. Keep a backup in iCloud Drive.</p>
 </form>
 
+<!-- AREA:stage (owner: stage) -->
 <div class="sheet" id="dl" role="alertdialog" aria-modal="true" aria-labelledby="dlTitle">
  <div class="grab"></div>
  <h2 id="dlTitle" style="font-size:26px;text-align:center;color:var(--champ)">Tear up this promise?</h2>
@@ -275,42 +247,6 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
 </div>
 
 <!-- ================= STAGE: envelope ceremony / viewer / received letter ================= -->
-<style>
-#stage{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;background:radial-gradient(90% 55% at 50% 45%,#3a1a22 0%,#0f0b0d 70%);padding:calc(env(safe-area-inset-top) + 12px) 20px calc(22px + env(safe-area-inset-bottom));overflow:hidden}
-#stage.on{display:flex;animation:fadeIn .22s ease}
-@keyframes fadeIn{from{opacity:0}}
-#stage .stop{width:100%;max-width:560px;display:flex;justify-content:space-between;align-items:center}
-#stage .round{background:var(--gold);color:var(--goldInk)}
-.stitle{text-align:center;margin-top:8px;max-width:520px}
-.stitle h2{font-size:clamp(26px,8vw,36px);color:#fff}
-.orn{display:flex;align-items:center;gap:14px;margin:12px auto;width:min(360px,80vw);color:#f3d7b6}
-.orn::before,.orn::after{content:'';flex:1;height:1px;background:rgba(245,227,195,.3)}
-.stitle p{color:#cdb8b0;margin:0;font-size:15px}
-.estage{flex:1;width:100%;max-width:520px;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;padding-bottom:26px}
-.ehost{width:100%;margin:0 auto}
-.tapHint{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.14em;color:#e9c2a6;animation:breathe 1.8s ease-in-out infinite;pointer-events:none}
-@keyframes breathe{50%{opacity:.35}}
-.sact{width:100%;max-width:520px;display:grid;gap:10px;margin-top:16px}
-.sact .gold{min-height:58px;font-size:18px}
-.sact .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.lockline{display:flex;justify-content:center;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#a8938c;margin-top:12px}
-.ltr{container-type:inline-size;background:var(--paper);color:var(--pInk);border-radius:6px;padding:7cqw 7cqw 6cqw;background-image:radial-gradient(120% 80% at 50% 0%,#fffaf2,transparent 70%);box-shadow:inset 0 0 0 1px #ead9c6;text-align:center;font-family:var(--ui)}
-.ltr .lh{font-family:var(--serif);font-style:italic;font-size:7cqw;color:#7a2a35;line-height:1}
-.ltr .lorn{display:flex;align-items:center;gap:3cqw;margin:2.4cqw 10cqw;color:#c58a7c;font-size:3.4cqw}
-.ltr .lorn::before,.ltr .lorn::after{content:'';flex:1;height:1px;background:#e2c6b3}
-.ltr .lwho{font-size:2.9cqw;letter-spacing:.16em;text-transform:uppercase;color:#a0614f;font-weight:700}
-.ltr .ltxt{font-family:var(--hand);font-size:clamp(16px,8.2cqw,40px);line-height:1.05;margin:1.6cqw 0 1cqw;overflow-wrap:anywhere}
-.ltr .lnote{font-size:3.3cqw;color:var(--pMuted);margin:0 0 2cqw;font-style:italic}
-.ltr .lmarks{display:grid;grid-template-columns:1fr 1fr;gap:4cqw;margin-top:3cqw}
-.ltr .lmark{border-bottom:1px solid #e2c6b3;padding-bottom:1.2cqw}
-.ltr .lmark img{display:block;width:100%;height:17cqw;object-fit:contain}
-.ltr .lmark .blank{height:17cqw;display:grid;place-items:center;font-size:3cqw;color:#c3a597;border:1px dashed #e2c6b3;border-radius:8px}
-.ltr .lmark span{font-size:2.8cqw;color:var(--pMuted)}
-.ltr .ldate{margin-top:3cqw;font-size:2.6cqw;letter-spacing:.14em;text-transform:uppercase;color:#b0938a}
-.env-letter .ltr{background:none;box-shadow:none;padding:1cqw 1cqw 0}
-.env-letter .ltr .lmark img,.env-letter .ltr .lmark .blank{height:22cqw}
-.fallbackEnv{width:100%;aspect-ratio:1.45;border-radius:12px;background:linear-gradient(160deg,#f7d9d0,#e2a596);display:grid;place-items:center;font-size:34px}
-</style>
 <div id="stage" role="dialog" aria-modal="true" aria-label="Promise envelope">
  <div class="stop"><button class="round" id="stBack" aria-label="Close">‹</button><button class="round" id="stSound" aria-label="Sound"></button></div>
  <div class="stitle"><h2 id="stH"></h2><div class="orn">♥</div><p id="stP"></p></div>
@@ -318,8 +254,19 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
  <div class="sact" id="sact"></div>
  <div class="lockline"><svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M2 5V4a3.5 3.5 0 0 1 7 0v1h.5A1.5 1.5 0 0 1 11 6.5v5A1.5 1.5 0 0 1 9.5 13h-8A1.5 1.5 0 0 1 0 11.5v-5A1.5 1.5 0 0 1 1.5 5H2zm1.5 0h4V4a2 2 0 0 0-4 0v1z"/></svg>One relationship. One promise.</div>
 </div>
+<!-- AREA:shell (owner: integration) -->
 <div class="toast" id="toast"></div>
 
-<script src="app.js"></script>
+<!-- AREA:scripts (owner: integration) -->
+<script src="js/core.js"></script>
+<script src="js/marks.js"></script>
+<script src="js/letters.js"></script>
+<script src="js/balloons.js"></script>
+<script src="js/home.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/push.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/boot.js"></script>
 </body>
 </html>

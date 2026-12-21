@@ -1,5 +1,5 @@
 const C='my-promises-v11';
-const FILES=['./','index.html','app.js','sound.js','envelope.js','manifest.json','icon-180.png','icon-512.png'];
+const FILES=['./','index.html','css/sheets.css','css/editor.css','css/settings.css','css/stage.css','js/core.js','js/marks.js','js/letters.js','js/balloons.js','js/home.js','js/editor.js','js/stage.js','js/push.js','js/settings.js','js/boot.js','sound.js','envelope.js','manifest.json','icon-180.png','icon-512.png'];
 const CACHE_HOSTS=[location.host,'fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
