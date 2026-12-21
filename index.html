@@ -97,7 +97,7 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
 @keyframes thump{0%,40%,100%{transform:scale(1)}20%{transform:scale(1.3)}}
 .days{font-size:13px;color:var(--muted);margin-top:8px;letter-spacing:.04em}
 .days b{color:var(--champ);font-size:15px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 2px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 22px}
 .stat{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:20px;padding:12px 6px;text-align:center;font-size:12px;color:var(--muted);letter-spacing:.04em}
 .stat b{display:block;font-family:var(--serif);font-size:28px;line-height:1.1;color:var(--champ)}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:4px;border-radius:999px;margin:18px 0 16px}
@@ -151,12 +151,6 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
   <div class="days" id="days"></div>
   <div class="stats" id="stats"></div>
  </header>
- <nav class="seg" id="seg" aria-label="Filter">
-  <button data-f="all" aria-pressed="true">All</button>
-  <button data-f="open" aria-pressed="false">To keep</button>
-  <button data-f="kept" aria-pressed="false">Kept</button>
-  <button data-f="unsigned" aria-pressed="false">Unsealed</button>
- </nav>
  <div id="today"></div>
  <section id="list" aria-live="polite"></section>
 </main>
@@ -274,11 +268,11 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:28
 .orn{display:flex;align-items:center;gap:14px;margin:12px auto;width:min(360px,80vw);color:#f3d7b6}
 .orn::before,.orn::after{content:'';flex:1;height:1px;background:rgba(245,227,195,.3)}
 .stitle p{color:#cdb8b0;margin:0;font-size:15px}
-.estage{flex:1;width:100%;max-width:520px;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
-.ehost{width:100%}
+.estage{flex:1;width:100%;max-width:520px;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;padding-bottom:26px}
+.ehost{width:100%;margin:0 auto;transition:width .25s ease}
 .tapHint{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:12px;letter-spacing:.14em;color:#e9c2a6;animation:breathe 1.8s ease-in-out infinite;pointer-events:none}
 @keyframes breathe{50%{opacity:.35}}
-.sact{width:100%;max-width:520px;display:grid;gap:10px}
+.sact{width:100%;max-width:520px;display:grid;gap:10px;margin-top:16px}
 .sact .gold{min-height:58px;font-size:18px}
 .sact .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lockline{display:flex;justify-content:center;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#a8938c;margin-top:12px}
@@ -349,19 +343,46 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const newSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 const INK={a:[31,79,191],b:[214,36,94]};
+/* Realistic thumbprint: orientation field from cores/deltas (Sherlock–Monro) + iterative oriented Gabor filtering of noise. */
+const FP_KERNELS=(()=>{const K=4,nA=16,per=5,f=1/per,sig=per*.55,ks=[];
+ for(let i=0;i<nA;i++){const a=i*Math.PI/nA,sa=Math.sin(a),ca=Math.cos(a),k=new Float32Array(81);let m=0,s=0;
+  for(let dy=-K;dy<=K;dy++)for(let dx=-K;dx<=K;dx++){const xp=-dx*sa+dy*ca,v=Math.exp(-(dx*dx+dy*dy)/(2*sig*sig))*Math.cos(2*Math.PI*f*xp);k[(dy+K)*9+dx+K]=v;m+=v}
+  m/=81;for(let j=0;j<81;j++){k[j]-=m;s+=Math.abs(k[j])}for(let j=0;j<81;j++)k[j]/=s;ks.push(k)}return ks})();
+const fpCache=new Map();
+function fpField(seed){
+ if(fpCache.has(seed))return fpCache.get(seed);
+ const W=104,H=132,R=rng(seed),F=new Float32Array(W*H),T=new Uint8Array(W*H),hw=W/2,hh=H/2;
+ const t=R(),jx=()=>(R()-.5)*.12,jy=()=>(R()-.5)*.12;let cores=[],deltas=[],arch=false;
+ if(t<.36){cores=[[.02+jx(),-.02+jy()]];deltas=[[-.6+jx(),.62+jy()]]}
+ else if(t<.66){cores=[[-.02+jx(),-.02+jy()]];deltas=[[.6+jx(),.62+jy()]]}
+ else if(t<.9){const c=.05+R()*.05;cores=[[-c+jx()*.4,-.06+jy()*.5],[c+jx()*.4,.05+jy()*.5]];deltas=[[-.64+jx(),.62+jy()],[.64+jx(),.6+jy()]]}
+ else if(t<.96){cores=[[0,.05]];deltas=[[0,.45]]}else arch=true;
+ const rot=(R()-.5)*.35;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const X=x-hw,Y=y-hh;let th=0;
+  if(arch)th=-Math.atan(1.0*(X/hw)*Math.exp(-Math.pow(Y/hh+.1,2)*1.6));
+  else{for(const[a,b]of cores)th+=Math.atan2(Y-b*hw,X-a*hw);for(const[a,b]of deltas)th-=Math.atan2(Y-b*hw,X-a*hw);th/=2}
+  th+=rot;let q=Math.round(((th%Math.PI)+Math.PI)%Math.PI/Math.PI*16)%16;T[y*W+x]=q;F[y*W+x]=R()*2-1}
+ let G=new Float32Array(W*H);
+ for(let it=0;it<9;it++){
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const k=FP_KERNELS[T[y*W+x]];let acc=0,j=0;
+   for(let dy=-4;dy<=4;dy++){let yy=y+dy;yy=yy<0?-yy:yy>=H?2*H-yy-2:yy;const row=yy*W;
+    for(let dx=-4;dx<=4;dx++,j++){let xx=x+dx;xx=xx<0?-xx:xx>=W?2*W-xx-2:xx;acc+=k[j]*F[row+xx]}}
+   G[y*W+x]=Math.tanh(acc*6)}
+  const tmp=F;F.set(G);G=tmp}
+ const out={F,W,H};fpCache.set(seed,out);return out;
+}
 function genPrint(rgb,dpr,seed){
  const W=100,H=128,w=Math.round(W*dpr),h=Math.round(H*dpr),c=document.createElement('canvas');c.width=w;c.height=h;
- const x=c.getContext('2d'),im=x.createImageData(w,h),d=im.data,R=rng(seed);
- const type=R()*3|0,ph=R()*6.283,ph2=R()*6.283,a1=.06+R()*.1,sp=(3.5+R()*.7)*dpr,cxo=(R()-.5)*.3,cyo=-.1+(R()-.5)*.3,rot=(R()-.5)*.5,co=Math.cos(rot),si=Math.sin(rot),bend=(.006+R()*.006)/dpr,n1=R()*9,n2=R()*9,n3=R()*9,tw=(R()-.5)*.8;
+ const x=c.getContext('2d'),im=x.createImageData(w,h),d=im.data,R=rng(seed^0x9e3779b9),fp=fpField(seed),FW=fp.W,FH=fp.H,F=fp.F;
+ const press=.85+R()*.15,tiltX=(R()-.5)*.3;
  for(let py=0;py<h;py++){const v=(py/h-.5)*2;
-  for(let px=0;px<w;px++){const u=(px/w-.5)*2,e=u*u+v*v*(v>0?1.08:1);if(e>1)continue;
-   const ur=u*co-v*si,vr=u*si+v*co,dx=(ur-cxo)*w/2,dy=(vr-cyo)*h/2,r=Math.hypot(dx,dy),th=Math.atan2(dy,dx);
-   let g=type===0?r*(1+a1*Math.sin(2*th+ph)):type===1?r*(1+a1*Math.sin(2*th+ph))+sp*(th+Math.PI)/6.283:dy*(1+tw*.2)-bend*dx*dx*(1+.4*Math.sin(dx*.02+ph2));
-   g+=1.5*dpr*(Math.sin(px*.05/dpr+n1)+Math.sin(py*.043/dpr+n2)+Math.sin((px+py)*.031/dpr+n3));
-   const s=Math.sin(g/sp*6.283);let ink=s<.05?0:s>.55?1:(s-.05)/.5;if(!ink)continue;
-   if(R()<.035)ink*=.15;
-   const edge=Math.min(1,(1-e)*2.4)*(.72+.28*R())*(v>.55?1-(v-.55)*1.3:1);
-   const i=(py*w+px)*4;d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];d[i+3]=Math.max(0,ink*edge*235)}}
+  for(let px=0;px<w;px++){const u=(px/w-.5)*2,e=u*u+v*v*(v>0?1.1:1);if(e>1)continue;
+   const fx=(px/w)*(FW-1),fy=(py/h)*(FH-1),x0=fx|0,y0=fy|0,x1=Math.min(FW-1,x0+1),y1=Math.min(FH-1,y0+1),ax=fx-x0,ay=fy-y0;
+   const val=(F[y0*FW+x0]*(1-ax)+F[y0*FW+x1]*ax)*(1-ay)+(F[y1*FW+x0]*(1-ax)+F[y1*FW+x1]*ax)*ay;
+   let ink=Math.min(1,Math.max(0,(val+.15)*2.2));if(!ink)continue;
+   if(R()<.025)ink*=.25;
+   const edge=Math.min(1,(1-e)*2.6)*press*(1-.18*Math.max(0,u*tiltX))*(.8+.2*R())*(v>.6?1-(v-.6)*1.6:1);
+   const i=(py*w+px)*4;d[i]=rgb[0];d[i+1]=rgb[1];d[i+2]=rgb[2];d[i+3]=Math.max(0,ink*edge*225)}}
  x.putImageData(im,0,0);return{c,w:W,h:H};
 }
 function genSeal(text,rgb,dpr,seed){
@@ -456,14 +477,14 @@ function renderHead(){
  let d='';if(state.since){const [y,m,dd]=state.since.split('-').map(Number);const n=localDay()-localDay(new Date(y,m-1,dd));if(n>=0)d=`<b>${n}</b> days together`}
  $('days').innerHTML=d;
  const L=state.list;
- $('stats').innerHTML=[[L.length,'Promises'],[L.filter(sealed).length,'Sealed'],[L.filter(p=>p.kept).length,'Kept']].map(([n,t])=>`<div class="stat"><b>${n}</b>${t}</div>`).join('');
+ $('stats').innerHTML=[[L.length,'Promises'],[L.filter(sealed).length,'Sealed']].map(([n,t])=>`<div class="stat"><b>${n}</b>${t}</div>`).join('');
  const me=state.me||'a',W=L.filter(p=>!hasMark(p,me)&&hasMark(p,other(me))).length,S=L.filter(p=>sealed(p)&&!p.kept);
  $('today').innerHTML=(W?`<button type="button" class="banner" id="waitBtn"><span class="ico">💌</span>${W} promise${W>1?'s are':' is'} waiting for your seal</button>`:'')+(S.length?`<div class="reminder"><small>Today's reminder</small><p>${esc(S[localDay()%S.length].text)}</p></div>`:'');
 }
 function render(){
  renderHead();
  const L=state.list,me=state.me||'a';
- const shown=L.filter(p=>filter==='all'||(filter==='kept'&&p.kept)||(filter==='open'&&!p.kept)||(filter==='unsigned'&&!sealed(p))).sort((a,b)=>(b.sealedAt||b.created)-(a.sealedAt||a.created));
+ const shown=L.slice().sort((a,b)=>(b.sealedAt||b.created)-(a.sealedAt||a.created));
  if(!shown.length){$('list').innerHTML=L.length?'<div class="empty">Nothing here right now.</div>':'<div class="empty"><div style="font-size:42px">💌</div><h3>Your promise book is empty</h3><p>Write your first promise together, press your thumbprints and seal it in an envelope.</p></div>';return}
  $('list').innerHTML=shown.map(p=>{
   const cls=`item${p.id===fresh?' pop':''}`;
@@ -537,8 +558,7 @@ $('list').addEventListener('click',e=>{
  const p=state.list.find(q=>q.id===(b.dataset.open||b.dataset.edit));if(!p)return;
  if(b.dataset.open)viewSealed(p);else openEditor(p);
 });
-$('today').addEventListener('click',e=>{if(e.target.closest('#waitBtn')){filter='unsigned';[...$('seg').children].forEach(t=>t.setAttribute('aria-pressed',t.dataset.f==='unsigned'));render()}});
-$('seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;[...$('seg').children].forEach(t=>t.setAttribute('aria-pressed',t===b));render()};
+$('today').addEventListener('click',e=>{if(e.target.closest('#waitBtn')){const f=document.querySelector('.item [data-edit],.item[data-edit]');document.querySelector('[data-edit]')?.scrollIntoView({behavior:'smooth',block:'center'})}});
 let delId=null;
 $('dlYes').onclick=()=>{state.list=state.list.filter(p=>p.id!==delId);save();sync.del(delId);hide();closeStage();toast('Promise torn up')};
 
@@ -574,9 +594,15 @@ function openStage(h,pTxt){try{env?.destroy()}catch(e){}env=null;$('stH').textCo
 function closeStage(){try{env?.destroy()}catch(e){}env=null;$('stage').classList.remove('on');if(!openSheet)document.documentElement.classList.remove('lock');if(location.hash.startsWith('#letter='))history.replaceState(null,'',location.pathname);render()}
 $('stBack').onclick=closeStage;
 const envSfx={flap:()=>sfx('flap'),wax:()=>sfx('wax'),crack:()=>sfx('crack'),chime:()=>sfx('chime')};
+/* keep the envelope (and the risen letter) inside the space between the title and the buttons */
+function fitEnv(){const host=$('ehost'),st=host.parentElement;if(!env)return;
+ host.style.width='100%';
+ requestAnimationFrame(()=>{const el=env.el||host.firstElementChild;if(!el)return;const h=el.getBoundingClientRect().height,avail=st.clientHeight-26;
+  if(h>avail&&avail>0)host.style.width=Math.max(55,Math.floor(avail/h*100))+'%'})}
+const stageRO=new ResizeObserver(()=>fitEnv());stageRO.observe(document.querySelector('.estage'));
 function makeEnv(p,state0,names){
  const letter=letterEl(p,names);
- try{if(window.Envelope?.create){env=Envelope.create($('ehost'),{monogram:monogram(),letter,state:state0,sfx:envSfx,tapToOpen:false});return env}}catch(e){}
+ try{if(window.Envelope?.create){env=Envelope.create($('ehost'),{monogram:monogram(),letter,state:state0,sfx:envSfx,tapToOpen:false});setTimeout(fitEnv,0);return env}}catch(e){}
  $('ehost').appendChild(letter);env={seal:async()=>{},open:async()=>{},destroy(){}};return env;
 }
 function actions(btns){$('sact').innerHTML='';const duo=btns.length>2;let wrap=null;

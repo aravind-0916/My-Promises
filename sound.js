@@ -11,6 +11,8 @@
 
   function init() {
     if (ctx || !AC) return ctx;
+    // iOS 17+: play through the ringer/silent switch like a media app.
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     try {
       ctx = new AC();
       comp = ctx.createDynamicsCompressor();
@@ -30,7 +32,7 @@
   function unlock() {
     try {
       if (!init()) return;
-      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      if (ctx.state !== 'running' && ctx.resume) ctx.resume();
       var b = ctx.createBufferSource();
       b.buffer = ctx.createBuffer(1, 1, 22050);
       b.connect(ctx.destination);
@@ -42,7 +44,7 @@
   // Ready-to-play context or null.
   function live() {
     if (muted || !ctx) return null;
-    try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+    try { if (ctx.state !== 'running') ctx.resume(); } catch (e) {}
     return ctx;
   }
 
@@ -207,12 +209,12 @@
     var opts = { capture: true, passive: true };
     var once = function () {
       unlock();
-      if (ctx && ctx.state !== 'suspended') {
-        document.removeEventListener('pointerdown', once, opts);
-        document.removeEventListener('touchend', once, opts);
+      if (ctx && ctx.state === 'running') {
+        ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (t) { document.removeEventListener(t, once, opts); });
       }
     };
-    document.addEventListener('pointerdown', once, opts);
-    document.addEventListener('touchend', once, opts);
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (t) { document.addEventListener(t, once, opts); });
+    // Resume after the app returns from background (iOS suspends/interrupts audio).
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && ctx && ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} } });
   } catch (e) {}
 })();
