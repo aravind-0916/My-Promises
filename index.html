@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My promises</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="My promises">
+<meta name="theme-color" content="#ffe3ea">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+
+<meta name="x-desc" content="My promises: a cute couples' promise book for the phone. Two people write promises to each other, sign each one with a finger on a signature pad, and it gets a heart wax seal. Promises can be marked as kept. Pink and plum, handwritten titles, like a love contract or relationship agreement.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffe3ea,#241019);--ink:light-dark(#3a1430,#ffe6ee);--rose:#e8456b;--plum:light-dark(#7a2456,#ff9bb6);--paper:#fff8fa;--pink:light-dark(#ffc4d3,#4a1d33);--muted:light-dark(#8a5a72,#d7a8bb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(90px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+h1,h2,.hand{font-family:Caveat,cursive;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;min-height:44px;padding:0 18px;font-weight:800}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+main{max-width:620px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#splash{position:fixed;inset:0;z-index:20;background:#12060c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .6s;cursor:pointer}
+#splash.out{opacity:0;pointer-events:none}
+#ascii{margin:0;font:11px/1 ui-monospace,Menlo,monospace;color:#ff8fab;text-shadow:0 0 6px rgba(232,69,107,.8);white-space:pre}
+#stitle{font-family:Caveat,cursive;font-size:44px;color:#ffd1dc;min-height:48px;margin:0}
+#sskip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));font-size:13px;color:#a8607e}
+</style>
+<div id="splash" aria-hidden="true"><pre id="ascii"></pre><p id="stitle"></p><span id="sskip">tap to skip</span></div>
+<script>
+{
+const sp=document.getElementById('splash'),pre=document.getElementById('ascii'),ttl=document.getElementById('stitle');
+const RAMP=' .:-=+*#%@',NAME='My promises';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W=Math.min(innerWidth,520),cols=Math.max(28,Math.floor(W*0.9/6.6)),rows=Math.round(cols*0.52);
+const seed=[];for(let i=0;i<cols*rows;i++)seed.push(Math.random());
+const t0=performance.now(),DUR=reduce?600:3200;let done=false;
+function frame(now){
+ if(done)return;
+ const t=(now-t0)/1000,build=Math.min(1,t/1.3),beat=1+0.09*Math.max(0,Math.sin(t*7.5))**8+0.04*Math.sin(t*3.2);
+ let out='';
+ for(let r=0;r<rows;r++){
+  for(let c=0;c<cols;c++){
+   const x=((c+.5)/cols*3.2-1.6)/beat,y=(1.45-(r+.5)/rows*3.0)/beat;
+   const a=x*x+y*y-1,f=a*a*a-x*x*y*y*y;
+   let b=f<0?Math.min(1,Math.sqrt(-f)*2.2+0.15):0;
+   if(b&&seed[r*cols+c]>build*1.15)b=0;
+   out+=RAMP[Math.min(9,Math.floor(b*9.99))];
+  }
+  out+='\n';
+ }
+ pre.textContent=out;
+ ttl.textContent=NAME.slice(0,Math.max(0,Math.floor((t-1.1)*9)));
+ if(now-t0>DUR)end();else requestAnimationFrame(frame);
+}
+function end(){if(done)return;done=true;ttl.textContent=NAME;sp.classList.add('out');setTimeout(()=>sp.remove(),700)}
+sp.addEventListener('click',end);
+requestAnimationFrame(frame);
+}
+</script>
+<style>
+.hero{text-align:center;padding:22px 0 8px}
+.hero svg{width:min(210px,56vw);height:auto;display:block;margin:0 auto}
+.hero h1{font-size:52px;color:var(--plum);margin-top:4px}
+.couple{background:none;color:var(--ink);font-family:Caveat,cursive;font-size:28px;padding:0 10px;font-weight:700}
+.stats{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 4px}
+.stat{background:var(--pink);border-radius:16px;padding:6px 14px;font-weight:800;font-size:14px}
+.stat b{font-size:20px;color:var(--plum);margin-right:4px}
+</style>
+<main>
+<header class="hero">
+<svg viewBox="0 0 220 170" aria-hidden="true">
+ <path d="M80 150 C20 105 8 70 30 44 C50 22 76 32 80 52 C84 32 110 22 130 44 C152 70 140 105 80 150Z" fill="#ff8fab"/>
+ <path d="M140 150 C80 105 68 70 90 44 C110 22 136 32 140 52 C144 32 170 22 190 44 C212 70 200 105 140 150Z" fill="#e8456b" opacity=".92"/>
+ <circle cx="110" cy="112" r="30" fill="#b3123f"/>
+ <circle cx="110" cy="112" r="23" fill="none" stroke="#ff8fab" stroke-width="2" stroke-dasharray="3 4"/>
+ <path d="M110 126 C96 116 92 108 97 102 C101 97 107 99 110 104 C113 99 119 97 123 102 C128 108 124 116 110 126Z" fill="#ffd1dc"/>
+ <path d="M96 136 L88 162 L100 154 L106 166 L110 140Z M124 136 L132 162 L120 154 L114 166 L110 140Z" fill="#b3123f"/>
+</svg>
+<h1>My promises</h1>
+<button class="couple" id="coupleBtn" aria-label="Edit your names"></button>
+<div class="stats" id="stats"></div>
+</header>
+
+<style>
+.tabs{display:flex;gap:8px;margin:14px 0;overflow-x:auto}
+.tabs button{background:transparent;border:2px solid var(--plum);color:var(--plum);flex:none}
+.tabs button[aria-pressed=true]{background:var(--plum);color:var(--bg)}
+.card{position:relative;background:var(--paper);color:#3a1430;border-radius:22px;padding:18px 18px 12px;margin-bottom:16px;box-shadow:0 6px 0 rgba(122,36,86,.15)}
+.card.kept{opacity:.8}
+.who{font-size:13px;font-weight:800;color:#b3123f}
+.txt{font-family:Caveat,cursive;font-size:30px;line-height:1.1;margin:4px 0 6px;padding-right:58px;overflow-wrap:anywhere}
+.note{margin:0 0 8px;color:#7a4a62;font-size:15px;overflow-wrap:anywhere}
+.sigs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:10px 0}
+.sig{border-bottom:2px dashed #e8a3b6;text-align:center;padding-bottom:4px}
+.sig img{display:block;width:100%;height:56px;object-fit:contain}
+.sig button{width:100%;height:56px;border-radius:14px;background:#ffe3ea;color:#b3123f}
+.sig span{font-size:13px;color:#7a4a62}
+.foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:#7a4a62}
+.foot .sp{flex:1}
+.foot button{min-height:40px;padding:0 14px;background:#ffe3ea;color:#7a2456;font-size:14px}
+.foot button.on{background:#2e9e6b;color:#fff}
+.seal{position:absolute;top:12px;right:12px;width:56px;transform:rotate(12deg)}
+.empty{text-align:center;padding:30px 10px;color:var(--muted)}
+.empty .hand{font-size:32px;color:var(--plum)}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--rose);color:#fff;font-size:18px;padding:0 28px;min-height:54px;box-shadow:0 8px 20px rgba(179,18,63,.35)}
+.small{font-size:12px;color:var(--muted);text-align:center;margin:20px 0}
+</style>
+<nav class="tabs" id="tabs" aria-label="Filter promises">
+ <button data-f="all" aria-pressed="true">All</button>
+ <button data-f="open" aria-pressed="false">To keep</button>
+ <button data-f="kept" aria-pressed="false">Kept</button>
+ <button data-f="unsigned" aria-pressed="false">Needs signing</button>
+</nav>
+<section id="list" aria-live="polite"></section>
+<p class="small" id="syncNote">Saved only on this phone. Make a backup now and then.</p>
+<div class="row" style="justify-content:center;margin-bottom:20px"><button type="button" class="sec" id="bkBtn" style="background:var(--pink)">Backup</button><label class="sec" style="background:var(--pink);display:inline-flex;align-items:center;justify-content:center;flex:1;min-height:44px;border-radius:999px;font-weight:800;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
+</main>
+<button class="fab" id="addBtn">+ New promise</button>
+
+<style>
+.veil{position:fixed;inset:0;background:rgba(36,16,25,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.veil.open{display:flex}
+.sheet{background:var(--paper);color:#3a1430;width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:36px;color:#7a2456;margin-bottom:10px}
+.sheet label{display:block;font-weight:800;font-size:14px;margin:12px 0 4px}
+.sheet input,.sheet textarea,.sheet select{width:100%;border:2px solid #f3b9c9;border-radius:14px;padding:10px 12px;background:#fff;color:#3a1430}
+.sheet textarea{min-height:86px;resize:vertical;font-family:Caveat,cursive;font-size:24px;line-height:1.15}
+.pad{position:relative;margin-top:4px}
+.pad canvas{display:block;width:100%;height:120px;background:#fff;border:2px dashed #e8a3b6;border-radius:14px;touch-action:none}
+.pad button{position:absolute;right:6px;top:6px;min-height:34px;padding:0 12px;font-size:13px;background:#ffe3ea;color:#b3123f}
+.pad img{display:block;width:100%;height:120px;object-fit:contain;background:#fff;border-radius:14px;border:2px solid #f3b9c9}
+.row{display:flex;gap:10px;margin-top:18px}
+.row button{flex:1}
+.pri{background:var(--rose);color:#fff}
+.sec{background:#ffe3ea;color:#7a2456}
+.hint{font-size:13px;color:#7a4a62;margin:6px 0 0}
+</style>
+<div class="veil" id="edVeil" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+ <form class="sheet" id="edForm">
+  <h2 id="edTitle">A new promise</h2>
+  <label for="pwho">Who is promising</label>
+  <select id="pwho"></select>
+  <label for="ptext">I / we promise…</label>
+  <textarea id="ptext" maxlength="300" required placeholder="to always share the last bite of dessert"></textarea>
+  <label for="pnote">Little note (optional)</label>
+  <input id="pnote" maxlength="200" placeholder="made on our walk by the lake">
+  <label id="la">Signature</label><div class="pad" id="padA"></div>
+  <label id="lb">Signature</label><div class="pad" id="padB"></div>
+  <p class="hint">Sign with your finger. Once you've both signed, the promise is sealed and can't be changed.</p>
+  <div class="row"><button type="button" class="sec" id="edCancel">Cancel</button><button type="submit" class="pri" id="edSave">Save</button></div>
+ </form>
+</div>
+
+<div class="veil" id="nmVeil" role="dialog" aria-modal="true" aria-labelledby="nmTitle">
+ <form class="sheet" id="nmForm">
+  <h2 id="nmTitle">The two of you</h2>
+  <label for="na">First name</label><input id="na" maxlength="24">
+  <label for="nb">Second name</label><input id="nb" maxlength="24">
+  <div class="row"><button type="button" class="sec" id="nmCancel">Cancel</button><button type="submit" class="pri">Save</button></div>
+ </form>
+</div>
+
+<div class="veil" id="delVeil" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+ <div class="sheet">
+  <h2 id="delTitle">Tear up this promise?</h2>
+  <p id="delText" style="overflow-wrap:anywhere"></p>
+  <p class="hint">This removes it for good.</p>
+  <div class="row"><button type="button" class="sec" id="delNo">Keep it</button><button type="button" class="pri" id="delYes">Tear it up</button></div>
+ </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='ourPromises.v1';
+let state={names:{a:'Stupid man',b:'Amazing Jan'},list:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&Array.isArray(s.list))state=s}catch(e){}
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
+let filter='all',db=null;
+
+const SEAL='<svg class="seal" viewBox="0 0 60 60" aria-label="Sealed"><circle cx="30" cy="30" r="27" fill="#b3123f"/><circle cx="30" cy="30" r="21" fill="none" stroke="#ff8fab" stroke-width="1.5" stroke-dasharray="2 3"/><path d="M30 42C20 35 17 29 21 24c3-3 7-2 9 2 2-4 6-5 9-2 4 5 1 11-9 18z" fill="#ffd1dc"/></svg>';
+const whoLabel=w=>w==='a'?state.names.a+' promises':w==='b'?state.names.b+' promises':'We both promise';
+const sealed=p=>!!(p.sigA&&p.sigB);
+const fmt=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+
+function render(){
+ $('coupleBtn').textContent=state.names.a+' ♥ '+state.names.b;
+ const L=state.list,k=L.filter(p=>p.kept).length,s=L.filter(sealed).length;
+ $('stats').innerHTML=[[L.length,'promises'],[s,'sealed'],[k,'kept']].map(([n,t])=>`<span class="stat"><b>${n}</b>${t}</span>`).join('');
+ const shown=L.filter(p=>filter==='all'||(filter==='kept'&&p.kept)||(filter==='open'&&!p.kept)||(filter==='unsigned'&&!sealed(p))).sort((a,b)=>b.created-a.created);
+ if(!shown.length){$('list').innerHTML=L.length?'<div class="empty">Nothing here right now.</div>':'<div class="empty"><div class="hand">Your promise book is empty</div><p>Tap “New promise”, write it together, and both sign it.</p></div>';return}
+ $('list').innerHTML=shown.map(p=>{
+  const sig=(img,who,side)=>`<div class="sig">${img?`<img src="${esc(img)}" alt="Signature of ${esc(who)}">`:`<button type="button" data-sign="${esc(p.id)}">Tap to sign</button>`}<span>${esc(who)}</span></div>`;
+  return `<article class="card${p.kept?' kept':''}">${sealed(p)?SEAL:''}
+  <div class="who">${esc(whoLabel(p.who))}</div>
+  <p class="txt">${esc(p.text)}</p>${p.note?`<p class="note">${esc(p.note)}</p>`:''}
+  <div class="sigs">${sig(p.sigA,state.names.a)}${sig(p.sigB,state.names.b)}</div>
+  <div class="foot"><span>${fmt(p.created)}</span><span class="sp"></span>
+  ${sealed(p)?`<button type="button" data-kept="${esc(p.id)}" class="${p.kept?'on':''}" aria-pressed="${!!p.kept}">${p.kept?'✓ Kept':'Mark kept'}</button>`:`<button type="button" data-edit="${esc(p.id)}">Edit</button>`}
+  <button type="button" data-del="${esc(p.id)}" aria-label="Delete promise">Delete</button></div></article>`}).join('');
+}
+
+function put(p){saveLocal();render();if(db)db.doc('promises/'+p.id).set(JSON.parse(JSON.stringify(p))).catch(()=>{})}
+
+// signature pad
+function makePad(host){
+ host.innerHTML='<canvas></canvas><button type="button">Clear</button>';
+ const c=host.querySelector('canvas'),x=c.getContext('2d');let drawn=false,down=false,last=null;
+ const size=()=>{const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=r.height*d;x.setTransform(d,0,0,d,0,0);x.lineCap=x.lineJoin='round';x.lineWidth=3;x.strokeStyle='#3a1430';drawn=false};
+ const pt=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ c.addEventListener('pointerdown',e=>{down=true;last=pt(e);c.setPointerCapture(e.pointerId);x.beginPath();x.arc(last[0],last[1],1.4,0,7);x.fillStyle='#3a1430';x.fill();drawn=true});
+ c.addEventListener('pointermove',e=>{if(!down)return;const p=pt(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();last=p;drawn=true});
+ const up=()=>down=false;c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ host.querySelector('button').onclick=size;
+ return{size,has:()=>drawn,data:()=>{const o=document.createElement('canvas');o.width=360;o.height=120;const ox=o.getContext('2d');ox.drawImage(c,0,0,360,120);return o.toDataURL('image/png')}};
+}
+let padA=null,padB=null,editing=null;
+function setPad(host,img,label,name){
+ $(label).textContent=name+' signs here';
+ if(img){host.innerHTML=`<img src="${esc(img)}" alt="Signed">`;return null}
+ const p=makePad(host);requestAnimationFrame(p.size);return p;
+}
+function openEditor(p){
+ editing=p||null;
+ const n=state.names;
+ $('pwho').innerHTML=[['both','We both promise'],['a',n.a+' promises'],['b',n.b+' promises']].map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('');
+ $('edTitle').textContent=p?'Sign this promise':'A new promise';
+ $('pwho').value=p?.who||'both';$('ptext').value=p?.text||$('ptext').value;$('pnote').value=p?.note||$('pnote').value;
+ $('edVeil').classList.add('open');
+ padA=setPad($('padA'),p?.sigA,'la',n.a);padB=setPad($('padB'),p?.sigB,'lb',n.b);
+ if(!p)$('ptext').focus();
+}
+const closeEd=()=>{$('edVeil').classList.remove('open');editing=null};
+$('addBtn').onclick=()=>openEditor(null);
+$('edCancel').onclick=closeEd;
+$('edForm').addEventListener('submit',e=>{
+ e.preventDefault();const text=$('ptext').value.trim();if(!text){$('ptext').focus();return}
+ const p=editing?{...editing}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),kept:false};
+ Object.assign(p,{text,note:$('pnote').value.trim(),who:$('pwho').value});
+ if(padA&&padA.has())p.sigA=padA.data();if(padB&&padB.has())p.sigB=padB.data();
+ if(sealed(p)&&!p.sealedAt)p.sealedAt=Date.now();
+ const i=state.list.findIndex(q=>q.id===p.id);if(i<0)state.list.push(p);else state.list[i]=p;
+ $('ptext').value='';$('pnote').value='';closeEd();put(p);
+});
+
+// names
+$('coupleBtn').onclick=()=>{$('na').value=state.names.a;$('nb').value=state.names.b;$('nmVeil').classList.add('open');$('na').focus()};
+$('nmCancel').onclick=()=>$('nmVeil').classList.remove('open');
+$('nmForm').addEventListener('submit',e=>{e.preventDefault();state.names={a:$('na').value.trim()||'Stupid man',b:$('nb').value.trim()||'Amazing Jan'};$('nmVeil').classList.remove('open');saveLocal();render();if(db)db.doc('meta/couple').set({...state.names}).catch(()=>{})});
+
+// delete
+let delId=null;
+$('delNo').onclick=()=>$('delVeil').classList.remove('open');
+$('delYes').onclick=()=>{state.list=state.list.filter(p=>p.id!==delId);$('delVeil').classList.remove('open');saveLocal();render();if(db)db.doc('promises/'+delId).delete().catch(()=>{})};
+
+// list actions
+$('list').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const id=b.dataset.sign||b.dataset.edit||b.dataset.kept||b.dataset.del,p=state.list.find(q=>q.id===id);if(!p)return;
+ if(b.dataset.sign||b.dataset.edit)openEditor(p);
+ else if(b.dataset.kept){p.kept=!p.kept;put(p)}
+ else{delId=id;$('delText').textContent='“'+p.text+'”';$('delVeil').classList.add('open')}
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;for(const t of $('tabs').children)t.setAttribute('aria-pressed',t===b);render()});
+for(const v of document.querySelectorAll('.veil'))v.addEventListener('click',e=>{if(e.target===v&&v.id!=='edVeil')v.classList.remove('open')});
+
+render();
+
+// backup / restore
+$('bkBtn').onclick=()=>{const b=new Blob([JSON.stringify(state)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='our-promises-backup-'+new Date().toLocaleDateString('en-CA')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+$('rsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.list))throw 0;const ids=new Set(state.list.map(p=>p.id));d.list.forEach(p=>{if(p&&p.id&&p.text&&!ids.has(p.id))state.list.push(p)});if(d.names&&state.list.length===d.list.length)state.names=d.names;saveLocal();render();$('syncNote').textContent='Backup restored.'}catch(_){$('syncNote').textContent='That file is not a promises backup.'}e.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body>
+</html>
