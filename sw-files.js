@@ -22,4 +22,11 @@ self.PRECACHE=[
  'icon-180.png',
  'icon-512.png',
  'sw-files.js',
+ 'css/motion.css',
+ 'css/timeline.css',
+ 'js/motion.js',
+ 'js/timeline.js',
+ 'js/moments.js',
+ 'js/postcard.js',
+ 'js/onboarding.js',
 ];
