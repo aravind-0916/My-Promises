@@ -243,6 +243,7 @@
   }
 
   /* ---------------------------------------------- animation helpers */
+  var SPEED = 0.62; // <1 = faster
   function play(node, frames, o, list) {
     if (!node.animate) {
       var lf = frames[frames.length - 1];
@@ -252,6 +253,7 @@
     }
     var opts = { duration: 400, easing: 'linear', fill: 'both' };
     for (var k in o) opts[k] = o[k];
+    opts.duration *= SPEED; if (opts.delay) opts.delay *= SPEED;
     var a = node.animate(frames, opts);
     if (list) list.push(a);
     return new Promise(function (res) {
@@ -279,7 +281,7 @@
     var letterFront = false; // letter in front of pocket (readable)
 
     function fx(name) { try { if (sfx && typeof sfx[name] === 'function') sfx[name](); } catch (e) {} }
-    function wait(ms) { return new Promise(function (r) { timers.push(setTimeout(r, ms)); }); }
+    function wait(ms) { return new Promise(function (r) { timers.push(setTimeout(r, ms * SPEED)); }); }
 
     var stage = el('div', 'env-stage');
     var dust = el('div', 'env-dust');
@@ -434,7 +436,7 @@
             return play(flap, [{ transform: 'rotateX(180deg)' }, { transform: 'rotateX(90deg)' }], { duration: 250, easing: 'cubic-bezier(.55,0,.9,.55)' }, anims);
           }).then(function () {
             flap.style.zIndex = 5;
-            timers.push(setTimeout(function () { fx('flap'); }, 170));
+            timers.push(setTimeout(function () { fx('flap'); }, 170 * SPEED));
             return Promise.all([slide, play(flap, [
               { transform: 'rotateX(90deg)' },
               { transform: 'rotateX(0deg)', offset: 0.72 },
@@ -462,7 +464,7 @@
               { transform: 'translate3d(0,3px,0) scale(.994)', offset: 0.35 },
               { transform: 'translate3d(0,0,0)' }
             ], { duration: 260, easing: 'cubic-bezier(.3,.6,.4,1)' }, anims);
-          }, D * impact));
+          }, D * impact * SPEED));
           play(sealShadow, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(.6)', offset: 0.3 }, { opacity: 1, transform: 'scale(1)', offset: impact }, { opacity: 1, transform: 'scale(1)' }], { duration: D }, anims);
           return play(seal, [
             { transform: 'translate3d(0,-150%,0) scale(1.6)', opacity: 0, easing: 'cubic-bezier(.4,0,1,1)' },
