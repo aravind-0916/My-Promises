@@ -6,8 +6,10 @@ Plain HTML/CSS/JS served as-is by GitHub Pages. No build step. Offline via `sw.j
 
 | File | Role |
 |---|---|
-| `index.html` | Markup + CSS: splash, `main#home`, FAB, sheets (`#ed` editor, `#st` settings, `#dl` tear-up confirm), `#veil`, `#stage`, toast, balloons |
-| `app.js` | All app logic (one IIFE). Exposes a small `window.MP` for tests |
+| `index.html` | Markup + critical CSS: splash, `main#home`, FAB, sheets (`#ed` editor, `#st` settings, `#dl` tear-up confirm), `#veil`, `#stage`, toast, balloons. Regions are marked `<!-- AREA:x (owner: y) -->` |
+| `css/*.css` | Non-critical CSS per area: `sheets.css` (shared sheet + form controls), `editor.css`, `settings.css`, `stage.css` |
+| `js/*.js` | App logic, classic scripts loaded in this order: `core, marks, letters, balloons, home, editor, stage, push, settings, boot`. See “Module contract” |
+| `sw-files.js` | The precache list (`self.PRECACHE`) imported by `sw.js`. A unit test fails if `index.html` loads a local file that is not in it |
 | `envelope.js` | `window.Envelope` (`create`, `thumb`): envelope art and animation. API unchanged |
 | `sound.js` | `window.SFX`: synthesized sounds. API unchanged |
 | `sw.js` | Precache + network-first fetch, **push** and **notificationclick** handlers |
@@ -70,6 +72,40 @@ A's phone ──POST /send {subscription(B), title, body, url, tag}  X-App-Key�
 | Tear-up `#dl` | `askTearUp(p)` | Yes → delete, close `#dl` and stage, toast. Keep → close `#dl` only | none |
 | Settings `#st` | state | names/seals/since/me save; backup/restore; letter paste → `handleUrl`; relay; enable push; pair | stage (letter paste closes settings first) |
 | Receive (`receive`) | parsed letter | add-my-seal → editor (`onlyMine`); sealed → auto-merge | editor |
+
+## Module contract (for parallel work)
+
+**Scope.** The js files share the page's global scope (they were cut out of one closure). The *existing* top-level names stay global and keep their meaning (`$`, `esc`, `reduce`, `sfx`, `wait`, `toast`, `state`, `save`, `migrate`, `other`, `sealName`, `monogram`, `burst`, `openOverlay`, `closeOverlay`, `closeTop`, `closeAll`, `stack`, `show`, `hide`, `genPrint`, `genSeal`, `markImage`, `markOf`, `hasMark`, `sealed`, `letterEl`, `pack`, `unpack`, `linkFor`, `readLetter`, `mergeLetter`, `handleUrl`, `shareLetter`, `render`, `renderHead`, `openEditor`, `upsert`, `openStage`, `closeStage`, `makeEnv`, `actions`, `ceremony`, `viewSealed`, `receive`, `askTearUp`, `sendForSeal`, `pushTo`, `notifyPartner`, `paired`, `applyPair`, `enablePush`, `pushStatus`, `openSettings`, …).
+**New code must not add top-level names**: put it in an IIFE and expose it as `MP.<area>.<fn>` (e.g. `MP.marks`, `MP.motion`, `MP.push`, `MP.stage`, `MP.home`, `MP.editor`, `MP.settings`, `MP.splash`, `MP.debug`, `MP.moments`). A duplicate top-level `const` across files is a SyntaxError that kills the app.
+Call a function from a *later* file only at run time (inside a handler), never while your file is loading.
+
+**Shared helpers in core:** `MP.on(evt,fn)` → unsubscribe, `MP.emit(evt,data)`; `MP.T={fast:120,med:200,slow:320}` (ms) and CSS vars `--t-fast/--t-med/--t-slow`; `MP.wax()` → `'crimson'|'rosegold'|'navy'|'emerald'`; `monogram()` honours `state.prefs.monogram`; `burst(x,y,n,quiet,glyphs)`; `MP.burstEmoji(ch)`.
+
+**Events** (emitter → payload):
+
+| Event | Emitted by | Payload |
+|---|---|---|
+| `boot` | boot, before the URL hash is handled | — |
+| `overlay:open` / `overlay:close` | core | `{el}` |
+| `render` | home, after the list is drawn | — |
+| `settings:open` | settings, after the sheet's fields are filled | — |
+| `promise:sealed` | editor/stage, when the final seal lands | `{p, fromLetter}` |
+| `promise:kept` | stage | `{p, kept}` |
+| `promise:deleted` | stage, when a tear-up becomes final (after the undo window) | `{id}` |
+| `letter:opened` | stage, when the recipient opens a received envelope | `{L}` (`L.p`, `L.from`) |
+| `state:replaced` | settings, after restore/import | — |
+
+**Links:** `handleUrl` knows `#letter=` and `#pair=`; other modules register `MP.links.<kind> = str => handled` for `#<kind>=…` (e.g. reactions, receipts). Boot strips any registered link from the URL before handling it.
+
+**Data, schema v2** (`migrate` in core owns all schema changes; add a test per change):
+`state.v=2`, `state.prefs={wax, monogram, onboarded, reminders:{daily,time:'HH:MM',anniversary}}`. Upgrading from v1 sets `prefs.onboarded=true` (existing users skip onboarding).
+Per-promise optional fields: `moment:{note, at, photo:boolean}` (photo bytes in IndexedDB, never in links or localStorage), `reactions:[{k,from,at}]`, `openedAt`.
+`state.push` is owned by push (`mySub, partnerSub, relay, announced`, plus e.g. `coupleId`, `queue`).
+Other modules keep their own storage keys (`ourPromises.draft`, IndexedDB `mp-marks`, `mp-photos`).
+
+**Settings sections:** modules append their own `<section>` into `#stMount` (inside `#st`) and refresh it on `settings:open`.
+
+**Envelope API** (`envelope.js`): `Envelope.create(host,{monogram,letter,state,sfx,tapToOpen,wax,kept,fast})`, `Envelope.thumb({monogram,width,wax,kept,fast})`. New options are optional; old calls keep working.
 
 ## Tests
 

@@ -12,7 +12,10 @@ function load(clients = []) {
     clients: { matchAll: async () => clients.map((c) => ({ ...c, postMessage: (m) => messages.push({ to: c.url, m }), focus: async () => (c.focused = true) })), openWindow: async (u) => opened.push(u), claim() {} },
     addEventListener: (n, f) => (handlers[n] = f), skipWaiting() {},
   };
-  vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self, caches: {}, fetch() {}, URL, location: self.location, console });
+  const ctx = { self, caches: {}, fetch() {}, URL, location: self.location, console };
+  ctx.importScripts = (...f) => f.forEach((x) => vm.runInContext(fs.readFileSync(new URL('../' + x, import.meta.url), 'utf8'), ctx));
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), ctx);
   return { handlers, shown, opened, messages, self };
 }
 const waitable = async (fn, ev) => { let p; fn({ ...ev, waitUntil: (x) => (p = x) }); await p; };
@@ -52,4 +55,15 @@ test('notificationclick opens the Home Screen app on the letter when no window i
   const { handlers, opened } = load([]);
   await waitable(handlers.notificationclick, { notification: { close() {}, data: { url: 'https://aravind-0916.github.io/My-Promises/#letter=zz' } } });
   assert.equal(JSON.stringify(opened), JSON.stringify(['https://aravind-0916.github.io/My-Promises/#letter=zz']));
+});
+
+test('every local file index.html loads is precached for offline use', () => {
+  const ctx = { self: {} }; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(new URL('../sw-files.js', import.meta.url), 'utf8'), ctx);
+  const pre = new Set(ctx.self.PRECACHE);
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('//'));
+  const missing = refs.filter((u) => !pre.has(u));
+  assert.deepEqual(missing, [], 'add these to sw-files.js');
+  for (const f of pre) if (f !== './') assert.ok(fs.existsSync(new URL('../' + f, import.meta.url)), 'precached file exists: ' + f);
 });

@@ -39,9 +39,14 @@ function mergeLetter(L){
 
 
 /* every way a link can arrive goes through here */
+/* other modules register more link kinds: MP.links.<kind> = str => boolean (handled). Kinds are the name before "=" in "#kind=…". */
+MP.links=MP.links||{};
+const LINK_RE=/#([a-z]+)=[A-Za-z0-9_-]/;
+const isAppLink=str=>{const m=LINK_RE.exec(str||'');return!!m&&(m[1]==='letter'||m[1]==='pair'||typeof MP.links[m[1]]==='function')};
 function handleUrl(str){
  const P=readPair(str);if(P){const ok=applyPair(P);if(!ok)toast('That pairing link is not valid');return ok}
  const L=readLetter(str);if(L){receive(L);return true}
+ const m=LINK_RE.exec(str||'');if(m&&typeof MP.links[m[1]]==='function'){try{return!!MP.links[m[1]](str)}catch(e){console.error(e);return false}}
  return false;
 }
 $('letterGo').onclick=()=>{const v=$('letterIn').value;if(!/#(letter|pair)=/.test(v)){toast('That is not a letter link');return}closeOverlay($('st'));$('letterIn').value='';if(!handleUrl(v))toast('That is not a letter link')};

@@ -63,3 +63,12 @@ $('pairBtn').onclick=async()=>{if(!state.push.mySub)return;const url=pairLink();
  try{await navigator.clipboard.writeText(url);toast('Pairing link copied. Send it to your love')}catch(e){prompt('Copy this link',url)}};
 $('relaySave').onclick=()=>{const r=parseRelay($('relayIn').value);if(!r){toast('Relay code looks like: https://… KEY');return}state.push.relay=r;save();pushStatus();toast('Relay saved ♥')};
 
+
+/* service worker: registration and messages (a tapped notification, or a push that arrived while the app is open) */
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};
+  const u=String(d.letter||d.url||'');if(!u)return;
+  if(d.type==='push'&&stack.length){toast('💌 A new message arrived. Tap the notification');return} // never interrupt someone mid-stamp
+  handleUrl(u)});
+ navigator.serviceWorker.register('sw.js').catch(()=>{});
+}

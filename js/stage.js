@@ -38,7 +38,8 @@ function closeStage(){
 $('stBack').onclick=()=>{const t=stack[stack.length-1];if(t&&t.id==='dl')closeOverlay(t);else closeStage()};
 const envSfx={flap:()=>sfx('flap'),wax:()=>sfx('wax'),crack:()=>sfx('crack'),chime:()=>sfx('chime')};
 /* keep the envelope (and the risen letter) inside the space between the title and the buttons */
-let envRO=null;
+let envRO=null,fitRaf=0;
+const fitSoon=()=>{if(!fitRaf)fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitEnv()})}; // never resize inside a ResizeObserver callback (WebKit reports a loop error)
 function fitEnv(){ // proportional and convergent: height scales with width, so one step lands (the ResizeObserver below repeats it while the letter rises)
  const host=$('ehost'),st=host.parentElement;if(!env)return;
  const el=env.el||host.firstElementChild;if(!el)return;
@@ -47,8 +48,8 @@ function fitEnv(){ // proportional and convergent: height scales with width, so 
  if(h>avail)n=Math.max(40,Math.floor(n));else if(h<avail*.93&&w<100)n=Math.min(100,Math.ceil(n));else return;
  if(Math.abs(n-w)>=1){host.style.width=n+'%';try{env.relayout?.()}catch(e){}}
 }
-const stageRO=new ResizeObserver(()=>fitEnv());stageRO.observe(document.querySelector('.estage'));
-function watchEnv(){try{envRO?.disconnect()}catch(e){}const el=env&&env.el;if(el&&window.ResizeObserver){envRO=new ResizeObserver(()=>fitEnv());envRO.observe(el)}}
+const stageRO=new ResizeObserver(fitSoon);stageRO.observe(document.querySelector('.estage'));
+function watchEnv(){try{envRO?.disconnect()}catch(e){}const el=env&&env.el;if(el&&window.ResizeObserver){envRO=new ResizeObserver(fitSoon);envRO.observe(el)}}
 function makeEnv(p,state0,names){
  const letter=letterEl(p,names);
  try{if(window.Envelope?.create){env=Envelope.create($('ehost'),{monogram:monogram(),letter,state:state0,sfx:envSfx,tapToOpen:false});$('ehost').style.width='100%';setTimeout(()=>{fitEnv();watchEnv()},0);return env}}catch(e){}

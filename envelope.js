@@ -378,7 +378,7 @@
 
     var ro = null;
     if (window.ResizeObserver) {
-      ro = new ResizeObserver(function () { layout(); });
+      var roRaf = 0; ro = new ResizeObserver(function () { if (!roRaf) roRaf = requestAnimationFrame(function () { roRaf = 0; layout(); }); });
       ro.observe(body); ro.observe(sheet);
     } else {
       window.addEventListener('resize', layout);
