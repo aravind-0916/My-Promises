@@ -107,6 +107,15 @@
   var SFX = {
     unlock: unlock,
 
+    // balloon pop: sharp rubbery snap + air burst + tiny squeak tail
+    pop: safe(function (t) {
+      var p = 0.9 + Math.random() * 0.25;
+      hiss({ t: t, ftype: 'highpass', f0: 1800 * p, peak: 0.55, atk: 0.001, dec: 0.045 });
+      hiss({ t: t, ftype: 'bandpass', f0: 900 * p, f1: 400, q: 1.2, peak: 0.4, atk: 0.001, dec: 0.12 });
+      tone({ t: t, f0: 220 * p, f1: 70, peak: 0.35, atk: 0.001, dec: 0.08 });
+      tone({ t: t + 0.02, type: 'triangle', f0: 1600 * p, f1: 2600 * p, peak: 0.05, atk: 0.003, dec: 0.06 });
+    }),
+
     tap: safe(function (t) {
       tone({ t: t, f0: 1400, f1: 700, peak: 0.12, atk: 0.002, dec: 0.035, glide: 0.03 });
       hiss({ t: t, ftype: 'highpass', f0: 3500, peak: 0.03, dec: 0.015 });
