@@ -1,0 +1,218 @@
+/* My promises — synthesized sound effects (Web Audio only, no files, no deps).
+ * Classic script: exposes window.SFX. Every call is safe: never throws. */
+(function () {
+  'use strict';
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var ctx = null, master = null, comp = null, noise = null;
+  var muted = false, volume = 0.8;
+  var E = 0.0001; // floor for exponential ramps
+
+  try { muted = localStorage.getItem('mpMuted') === '1'; } catch (e) {}
+
+  function init() {
+    if (ctx || !AC) return ctx;
+    try {
+      ctx = new AC();
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 3;
+      comp.attack.value = 0.003; comp.release.value = 0.2;
+      master = ctx.createGain();
+      master.gain.value = volume;
+      master.connect(comp); comp.connect(ctx.destination);
+      var len = Math.floor(ctx.sampleRate); // ~1 s mono white noise, built once
+      noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      var d = noise.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+
+  function unlock() {
+    try {
+      if (!init()) return;
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      var b = ctx.createBufferSource();
+      b.buffer = ctx.createBuffer(1, 1, 22050);
+      b.connect(ctx.destination);
+      b.start ? b.start(0) : b.noteOn(0);
+      b.onended = function () { try { b.disconnect(); } catch (e) {} };
+    } catch (e) {}
+  }
+
+  // Ready-to-play context or null.
+  function live() {
+    if (muted || !ctx) return null;
+    try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) {}
+    return ctx;
+  }
+
+  function cleanup(src, nodes) {
+    src.onended = function () {
+      try { src.disconnect(); } catch (e) {}
+      for (var i = 0; i < nodes.length; i++) { try { nodes[i].disconnect(); } catch (e) {} }
+    };
+  }
+
+  // Envelope gain: attack to peak, exponential decay. Returns gain node.
+  function env(t, peak, atk, dec, dest) {
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(E, t);
+    g.gain.linearRampToValueAtTime(peak, t + atk);
+    g.gain.exponentialRampToValueAtTime(E, t + atk + dec);
+    g.connect(dest || master);
+    return g;
+  }
+
+  // Oscillator tone with pitch from f0 -> f1 (exp) over glide seconds.
+  function tone(o) {
+    var t = o.t, osc = ctx.createOscillator();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(o.f0, t);
+    if (o.f1) osc.frequency.exponentialRampToValueAtTime(o.f1, t + (o.glide || o.dec));
+    var g = env(t, o.peak, o.atk || 0.004, o.dec, o.dest);
+    osc.connect(g);
+    osc.start(t); osc.stop(t + (o.atk || 0.004) + o.dec + 0.03);
+    cleanup(osc, [g]);
+  }
+
+  // Filtered noise burst. o.ftype/o.f0/o.f1/o.q; optional o.mid for up-then-down sweep.
+  function hiss(o) {
+    var t = o.t, src = ctx.createBufferSource();
+    src.buffer = noise;
+    if (o.rate) src.playbackRate.value = o.rate;
+    var f = ctx.createBiquadFilter();
+    f.type = o.ftype || 'bandpass';
+    f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.f0, t);
+    var total = (o.atk || 0.002) + o.dec;
+    if (o.mid) {
+      f.frequency.exponentialRampToValueAtTime(o.mid, t + total * (o.midAt || 0.5));
+      f.frequency.exponentialRampToValueAtTime(o.f1 || o.f0, t + total);
+    } else if (o.f1) {
+      f.frequency.exponentialRampToValueAtTime(o.f1, t + total);
+    }
+    var g = env(t, o.peak, o.atk || 0.002, o.dec, o.dest);
+    src.connect(f); f.connect(g);
+    var off = Math.random() * 0.5; // random start in buffer -> no identical repeats
+    src.start(t, off); src.stop(t + total + 0.03);
+    cleanup(src, [f, g]);
+  }
+
+  function safe(fn) {
+    return function () { try { if (live()) fn(ctx.currentTime + 0.005); } catch (e) {} };
+  }
+
+  var SFX = {
+    unlock: unlock,
+
+    tap: safe(function (t) {
+      tone({ t: t, f0: 1400, f1: 700, peak: 0.12, atk: 0.002, dec: 0.035, glide: 0.03 });
+      hiss({ t: t, ftype: 'highpass', f0: 3500, peak: 0.03, dec: 0.015 });
+    }),
+
+    ink: safe(function (t) {
+      hiss({ t: t, ftype: 'lowpass', f0: 2200, f1: 260, q: 4, peak: 0.35, atk: 0.012, dec: 0.17 });
+      hiss({ t: t + 0.03, ftype: 'bandpass', f0: 600, f1: 1100, q: 6, peak: 0.08, atk: 0.01, dec: 0.08 });
+      tone({ t: t, f0: 120, f1: 60, peak: 0.25, atk: 0.006, dec: 0.12 });
+    }),
+
+    press: safe(function (t) {
+      hiss({ t: t, ftype: 'lowpass', f0: 1400, f1: 400, q: 0.7, peak: 0.3, atk: 0.03, dec: 0.22 });
+      hiss({ t: t + 0.01, ftype: 'bandpass', f0: 2600, f1: 1800, q: 1.2, peak: 0.05, atk: 0.02, dec: 0.12 });
+      tone({ t: t, f0: 140, f1: 80, peak: 0.15, atk: 0.02, dec: 0.15 });
+    }),
+
+    stamp: safe(function (t) {
+      // heavy low thud with fast pitch drop
+      tone({ t: t, f0: 150, f1: 48, glide: 0.09, peak: 0.95, atk: 0.002, dec: 0.32 });
+      tone({ t: t, f0: 85, f1: 55, glide: 0.12, peak: 0.6, atk: 0.002, dec: 0.28 });
+      // wooden body knock
+      tone({ t: t, type: 'triangle', f0: 210, f1: 170, glide: 0.04, peak: 0.35, atk: 0.001, dec: 0.09 });
+      tone({ t: t, f0: 410, f1: 360, peak: 0.08, atk: 0.001, dec: 0.05 });
+      // paper slap
+      hiss({ t: t, ftype: 'bandpass', f0: 2400, f1: 900, q: 0.9, peak: 0.55, atk: 0.001, dec: 0.06 });
+      hiss({ t: t, ftype: 'lowpass', f0: 900, f1: 200, q: 1, peak: 0.4, atk: 0.001, dec: 0.12 });
+      // tiny rattle tail (stamp handle settling)
+      hiss({ t: t + 0.07, ftype: 'bandpass', f0: 3200, q: 8, peak: 0.05, dec: 0.02 });
+      hiss({ t: t + 0.105, ftype: 'bandpass', f0: 2700, q: 8, peak: 0.035, dec: 0.02 });
+      hiss({ t: t + 0.135, ftype: 'bandpass', f0: 3000, q: 8, peak: 0.02, dec: 0.02 });
+    }),
+
+    wax: safe(function (t) {
+      hiss({ t: t, ftype: 'lowpass', f0: 1600, f1: 300, q: 3, peak: 0.3, atk: 0.02, dec: 0.2 });
+      tone({ t: t, f0: 110, f1: 60, peak: 0.35, atk: 0.008, dec: 0.18 });
+      hiss({ t: t + 0.04, ftype: 'highpass', f0: 5000, f1: 7000, q: 0.5, peak: 0.045, atk: 0.06, dec: 0.55 });
+      hiss({ t: t + 0.08, ftype: 'bandpass', f0: 4200, q: 3, peak: 0.02, atk: 0.04, dec: 0.45, rate: 1.3 });
+    }),
+
+    crack: safe(function (t) {
+      hiss({ t: t, ftype: 'bandpass', f0: 3200, q: 5, peak: 0.6, atk: 0.0008, dec: 0.012 });
+      hiss({ t: t + 0.018, ftype: 'bandpass', f0: 1800, q: 4, peak: 0.45, atk: 0.0008, dec: 0.016 });
+      hiss({ t: t + 0.041, ftype: 'bandpass', f0: 4600, q: 6, peak: 0.3, atk: 0.0008, dec: 0.01 });
+      hiss({ t: t + 0.05, ftype: 'lowpass', f0: 1200, f1: 300, q: 1, peak: 0.12, atk: 0.003, dec: 0.09 });
+      tone({ t: t, type: 'triangle', f0: 900, f1: 500, peak: 0.06, atk: 0.001, dec: 0.03 });
+    }),
+
+    flap: safe(function (t) {
+      hiss({ t: t, ftype: 'bandpass', f0: 400, mid: 2400, f1: 600, midAt: 0.45, q: 0.8, peak: 0.28, atk: 0.12, dec: 0.28 });
+      hiss({ t: t + 0.05, ftype: 'highpass', f0: 3000, f1: 5000, q: 0.5, peak: 0.04, atk: 0.1, dec: 0.2 });
+      tone({ t: t + 0.28, f0: 160, f1: 90, peak: 0.08, atk: 0.005, dec: 0.08 });
+    }),
+
+    chime: safe(function (t) {
+      // C major pentatonic, ascending: C6 D6 E6 G6 A6 C7
+      var notes = [1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0];
+      for (var i = 0; i < notes.length; i++) {
+        var st = t + i * 0.085, dec = 0.9 - i * 0.06, pk = 0.11 - i * 0.008;
+        tone({ t: st, f0: notes[i], peak: pk, atk: 0.008, dec: dec });
+        tone({ t: st, type: 'triangle', f0: notes[i] * 2.01, peak: pk * 0.25, atk: 0.004, dec: dec * 0.4 });
+      }
+      hiss({ t: t, ftype: 'highpass', f0: 6000, f1: 9000, q: 0.5, peak: 0.015, atk: 0.2, dec: 0.6 });
+    }),
+
+    kept: safe(function (t) {
+      var n = [[1318.5, 0], [1975.5, 0.11]]; // E6 -> B6
+      for (var i = 0; i < n.length; i++) {
+        tone({ t: t + n[i][1], f0: n[i][0], peak: 0.18, atk: 0.005, dec: 0.28 });
+        tone({ t: t + n[i][1], type: 'triangle', f0: n[i][0] * 3, peak: 0.03, atk: 0.003, dec: 0.08 });
+      }
+    }),
+
+    heart: safe(function (t) {
+      tone({ t: t, f0: 380, f1: 900, glide: 0.07, peak: 0.2, atk: 0.006, dec: 0.11 });
+      tone({ t: t, type: 'triangle', f0: 760, f1: 1800, glide: 0.07, peak: 0.04, atk: 0.006, dec: 0.06 });
+    }),
+
+    setMuted: function (m) {
+      muted = !!m;
+      try { localStorage.setItem('mpMuted', muted ? '1' : '0'); } catch (e) {}
+    }
+  };
+
+  Object.defineProperty(SFX, 'muted', { get: function () { return muted; }, enumerable: true });
+  Object.defineProperty(SFX, 'volume', {
+    get: function () { return volume; },
+    set: function (v) {
+      v = Number(v); if (!isFinite(v)) return;
+      volume = Math.max(0, Math.min(1, v));
+      try { if (master) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.02); } catch (e) {}
+    },
+    enumerable: true
+  });
+
+  window.SFX = SFX;
+
+  // Self-install one-time unlock on first user gesture.
+  try {
+    var opts = { capture: true, passive: true };
+    var once = function () {
+      unlock();
+      if (ctx && ctx.state !== 'suspended') {
+        document.removeEventListener('pointerdown', once, opts);
+        document.removeEventListener('touchend', once, opts);
+      }
+    };
+    document.addEventListener('pointerdown', once, opts);
+    document.addEventListener('touchend', once, opts);
+  } catch (e) {}
+})();
