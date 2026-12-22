@@ -1,12 +1,29 @@
-const C='my-promises-v11';
-const FILES=['./','index.html','app.js','sound.js','envelope.js','manifest.json','icon-180.png','icon-512.png'];
-const CACHE_HOSTS=[location.host,'fonts.googleapis.com','fonts.gstatic.com'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
+const C='my-promises-v12'; // bump on every release
+const FILES=['./','index.html','app.js','sound.js','envelope.js',
+ 'js/splash.js','js/motion.js','js/store.js','js/art.js','js/art-worker.js','js/fx.js','js/sync.js','js/ux.js','js/features.js','js/debug.js',
+ 'fonts/caveat-latin.woff2','fonts/caveat-latin-ext.woff2','fonts/playfair-latin.woff2','fonts/playfair-latin-ext.woff2','fonts/playfair-italic-latin.woff2','fonts/playfair-italic-latin-ext.woff2',
+ 'manifest.json','icon-180.png','icon-512.png'];
+const abs=f=>new URL(f,self.location.href).href;
+const V='?v='+C.split('-v')[1]; // index.html loads its scripts with this release's number
+
+/* A release is one unit: every file is fetched fresh at install and served from this version's cache, so it is never
+ * half old and half new. A new version waits until the user taps "Refresh" (message {type:'skip'}). */
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(abs(f),{cache:'reload'})))))});
+self.addEventListener('activate',e=>{e.waitUntil((async()=>{
+ const keys=await caches.keys();
+ await Promise.all(keys.filter(k=>k.startsWith('my-promises-')&&k!==C).map(k=>caches.delete(k)));
+ await self.clients.claim();
+})())});
+self.addEventListener('message',e=>{if(e.data&&e.data.type==='skip')self.skipWaiting()});
 self.addEventListener('fetch',e=>{
- const u=new URL(e.request.url);
- if(e.request.method!=='GET'||!CACHE_HOSTS.includes(u.host))return; // relay calls go straight to the network
- e.respondWith(fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
+ const req=e.request,u=new URL(req.url);
+ if(req.method!=='GET'||u.origin!==new URL(self.location.href).origin)return; // the relay (and anything else) goes to the network
+ u.hash='';u.search='';
+ let key=u.href;
+ if(!FILES.some(f=>abs(f)===key))return;
+ if(req.mode==='navigate'){if(key===abs('./'))key=abs('index.html')}
+ else{const q=new URL(req.url).search;if(q&&q!==V)return} // navigations ignore the query; files only answer to this release's ?v=
+ e.respondWith(caches.open(C).then(c=>c.match(key)).then(r=>r||fetch(req)));
 });
 
 /* ---- Web Push ---- */
@@ -29,5 +46,12 @@ self.addEventListener('notificationclick',e=>{
    if(c.url.startsWith(self.registration.scope)){c.postMessage({type:'open',letter:url});try{await c.focus()}catch(_){}return}
   }
   if(self.clients.openWindow)await self.clients.openWindow(url);
+ })());
+});
+/* the push service replaced the subscription: subscribe again and let an open app tell the partner (else it does on next launch) */
+self.addEventListener('pushsubscriptionchange',e=>{
+ e.waitUntil((async()=>{
+  try{const o=e.oldSubscription&&e.oldSubscription.options;if(!e.newSubscription&&o&&o.applicationServerKey)await self.registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:o.applicationServerKey})}catch(_){}
+  for(const c of await self.clients.matchAll({type:'window',includeUncontrolled:true}))c.postMessage({type:'subscription'});
  })());
 });

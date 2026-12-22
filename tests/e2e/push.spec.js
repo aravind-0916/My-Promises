@@ -2,7 +2,8 @@ const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 const { boot, shot, stamp, writePromise, actionBtn, ceremonyDone, openEnvelope, state, expectClean } = H;
 
-test.use({ serviceWorkers: 'allow' }); // real service worker so navigator.serviceWorker.ready resolves
+// The service worker is faked: Playwright's WebKit cannot intercept requests from a page a real worker controls.
+// sw.js itself is covered by tests/sw.test.mjs.
 
 const RELAY = 'https://relay.test';
 const RELAY_CODE = RELAY + ' test-app-key-123';
@@ -13,10 +14,15 @@ const fakePush = (tag) => () => {
   const sub = { endpoint: 'https://web.push.apple.com/fake-' + '__TAG__', expirationTime: null, keys: { p256dh: 'BPfake' + '__TAG__'.padEnd(80, 'x'), auth: 'auth' + '__TAG__'.padEnd(12, 'y') } };
   let current = null;
   let perm = 'default';
-  Object.defineProperty(Notification, 'permission', { get: () => perm });
+  // Linux WebKit's emulated iPhone has neither API, so provide them where missing
+  window.Notification = window.Notification || function () {};
+  window.PushManager = window.PushManager || function () {};
+  Object.defineProperty(Notification, 'permission', { configurable: true, get: () => perm });
   Notification.requestPermission = async () => (perm = 'granted');
-  PushManager.prototype.subscribe = async function () { current = { toJSON: () => sub }; return current; };
-  PushManager.prototype.getSubscription = async function () { return current; };
+  const manager = { subscribe: async () => { current = { toJSON: () => sub }; return current; }, getSubscription: async () => current };
+  const sw = new EventTarget();
+  Object.assign(sw, { ready: Promise.resolve({ pushManager: manager }), register: async () => null, controller: null });
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => sw });
 };
 const initFor = (tag) => `(${fakePush(tag).toString().replace(/__TAG__/g, tag)})()`;
 
@@ -25,6 +31,7 @@ async function relayMock(context) {
   await context.route(RELAY + '/**', async (route) => {
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (!route.request().url().endsWith('/send')) return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, partner: null }) });
     sent.push({ headers: route.request().headers(), body: JSON.parse(route.request().postData() || '{}') });
     return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ ok: true, status: 201 }) });
   });
@@ -34,11 +41,10 @@ async function relayMock(context) {
 const click = (page, url) => page.evaluate((u) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'open', letter: u } })), url);
 
 async function phone(browser, info, tag, opts = {}) {
-  const ctx = await browser.newContext({ ...info.project.use, serviceWorkers: 'allow' });
+  const ctx = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
   const sent = await relayMock(ctx);
   const page = await ctx.newPage();
   await boot(page, { ...opts, extraInit: initFor(tag) });
-  await page.evaluate(() => navigator.serviceWorker.ready);
   return { ctx, page, sent };
 }
 async function enable(page) {
@@ -115,8 +121,10 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   await stamp(b, 'B'); await b.click('#s3Next');
   await ceremonyDone(b);
   // final seal -> "Sealed forever" push to A
-  await expect.poll(() => B.sent.length).toBe(2);
-  const p2 = B.sent[1].body;
+  // B also sent one "opened your promise" receipt when she opened the envelope
+  await expect.poll(() => B.sent.length).toBe(3);
+  expect(B.sent[1].body.title).toBe('💌 Amazing Jan opened your promise'); expect(B.sent[1].body.url).toContain('#opened=');
+  const p2 = B.sent[2].body;
   expect(p2.subscription.endpoint).toContain('fake-A'); expect(p2.title).toBe('Sealed forever ♥'); expect(p2.body).toContain('Amazing Jan sealed your promise'); expect(p2.url).toContain('#letter=');
   await actionBtn(b, 'Done').click(); await expectClean(b);
 
@@ -131,23 +139,37 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   await A.ctx.close(); await B.ctx.close();
 });
 
-test('push failure falls back to the share sheet', async ({ browser }, info) => {
+test('offline: the letter is queued, and the share sheet is still offered', async ({ browser }, info) => {
   const A = await phone(browser, info, 'A');
   const a = A.page;
   await A.ctx.unroute(RELAY + '/**');
   await A.ctx.route(RELAY + '/**', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.abort());
   await a.evaluate((c) => { const s = MP.state; s.push = { mySub: { endpoint: 'https://web.push.apple.com/fake-A' }, partnerSub: { endpoint: 'https://web.push.apple.com/fake-B', keys: {} }, relay: { url: c.split(' ')[0], key: c.split(' ')[1] } }; MP.state = s; MP.save(); }, RELAY_CODE);
   await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next'); await a.click('#s3Send');
-  await expect(actionBtn(a, 'Send to Amazing Jan')).toBeVisible({ timeout: 10000 });
-  await actionBtn(a, 'Send to Amazing Jan').click();
+  await expect(a.locator('#stH')).toHaveText('Saved to send', { timeout: 10000 });
+  expect((await state(a)).outbox[0].msg.url).toContain('#letter=');
+  await actionBtn(a, 'Share link instead').click();
   await expect.poll(() => a.evaluate(() => window.__shared.length)).toBe(1);
   expect((await a.evaluate(() => window.__shared[0].url))).toContain('#letter=');
   await A.ctx.close();
 });
 
+test('a rejected push (bad key) falls back to the share sheet', async ({ browser }, info) => {
+  const A = await phone(browser, info, 'A');
+  const a = A.page;
+  await A.ctx.unroute(RELAY + '/**');
+  await A.ctx.route(RELAY + '/**', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":false}' }));
+  await a.evaluate((c) => { const s = MP.state; s.push = { mySub: { endpoint: 'https://web.push.apple.com/fake-A' }, partnerSub: { endpoint: 'https://web.push.apple.com/fake-B', keys: {} }, relay: { url: c.split(' ')[0], key: c.split(' ')[1] } }; MP.state = s; MP.save(); }, RELAY_CODE);
+  await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next'); await a.click('#s3Send');
+  await expect(actionBtn(a, 'Send to Amazing Jan')).toBeVisible({ timeout: 10000 });
+  await actionBtn(a, 'Send to Amazing Jan').click();
+  await expect.poll(() => a.evaluate(() => window.__shared.length)).toBe(1);
+  expect((await state(a)).outbox).toEqual([]);
+  await A.ctx.close();
+});
+
 test('a push arriving while someone is mid-edit never interrupts them', async ({ page }) => {
-  await boot(page);
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  await boot(page, { extraInit: initFor('A') });
   await writePromise(page, 'half written');
   await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'push', url: location.origin + '/#letter=zzz' } })));
   expect(await page.evaluate(() => MP.stack())).toEqual(['ed']);

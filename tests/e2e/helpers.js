@@ -8,17 +8,18 @@ const rA = { p: 11111, s: 22222, dx: 40, dy: 10, t: 'ARAV' }, rB = { p: 33333, s
 const sealedPromise = (id, text, extra = {}) => ({ id, created: 1700000000000, sealedAt: 1700000100000, text, note: '', who: 'both', kept: false, mA: rA, mB: rB, ...extra });
 
 /** Open the app with a clean (or seeded) phone. Collects console errors in page.errors. */
-async function boot(page, { data, splash = false, hash = '', share = true, extraInit } = {}) {
+async function boot(page, { data, splash = false, hash = '', share = true, extraInit, onboarding = false } = {}) {
   page.errors = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|fonts\.g|ERR_(FAILED|NAME|INTERNET|CONNECTION|BLOCKED)/.test(m.text() + m.location().url)) page.errors.push(m.text()); });
   page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await page.addInitScript(({ data, splash, share }) => {
+  await page.addInitScript(({ data, splash, share, onboarding }) => {
+    if (!onboarding) localStorage.setItem('mpOnboarded', '1');
     if (!splash) sessionStorage.setItem('mpSplash', '1');
     if (data && !localStorage.getItem('__seeded')) { localStorage.setItem('ourPromises.v1', typeof data === 'string' ? data : JSON.stringify(data)); localStorage.setItem('__seeded', '1'); }
     window.__shared = [];
     if (share) navigator.share = async (d) => { window.__shared.push(d); };
-  }, { data, splash, share });
+  }, { data, splash, share, onboarding });
   if (extraInit) await page.addInitScript(extraInit);
   await page.goto('/index.html' + hash);
   await page.waitForFunction(() => window.MP);

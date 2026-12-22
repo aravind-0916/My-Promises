@@ -127,7 +127,7 @@ test.describe('tear up from the viewer', () => {
     await page.click('#dlYes');
     await expectClean(page);
     await expect(page.locator('#list .empty')).toBeVisible();
-    await expect(page.locator('#toast')).toHaveText('Promise torn up');
+    await expect(page.locator('#toast')).toContainText('Promise torn up');
     expect((await state(page)).list).toHaveLength(0);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
     expect(page.errors).toEqual([]);
@@ -329,18 +329,11 @@ test.describe('overlays', () => {
 test.describe('balloons', () => {
   test('tapping a balloon pops it, buttons behind stay clickable', async ({ page }) => {
     await boot(page, { data: seeded() });
-    await page.waitForSelector('.bal');
     let popped = false;
     for (let i = 0; i < 40 && !popped; i++) {
-      const hit = await page.evaluate(() => {
-        for (const b of document.querySelectorAll('.bal')) {
-          const r = b.getBoundingClientRect(); if (r.width < 5 || b.style.visibility === 'hidden') continue;
-          const x = r.left + r.width / 2, y = r.top + r.width * 0.35;
-          if (x < 4 || y < 4 || x > innerWidth - 4 || y > innerHeight - 4) continue;
-          const el = document.elementFromPoint(x, y); if (el && b.contains(el)) return { x, y, i: [...document.querySelectorAll('.bal')].indexOf(b) };
-        } return null;
-      });
-      if (hit) { await page.mouse.click(hit.x, hit.y); popped = await page.waitForFunction((i) => document.querySelectorAll('.bal')[i].style.visibility === 'hidden', hit.i, { timeout: 1500 }).then(() => true, () => false); }
+      // balloons are drawn on a canvas: ask where they are and tap one that is not behind a control
+      const hit = await page.evaluate(() => Fx.balloons().map((b, i) => ({ ...b, i })).find((b) => !b.popped && b.x > 4 && b.y > 4 && b.x < innerWidth - 4 && b.y < innerHeight - 4 && !document.elementFromPoint(b.x, b.y)?.closest('button,a,input,textarea,label,.item,.reminder,.stat,.banner')) || null);
+      if (hit) { await page.mouse.click(hit.x, hit.y); popped = await page.waitForFunction((i) => Fx.balloons()[i].popped, hit.i, { timeout: 1500 }).then(() => true, () => false); }
       else await page.waitForTimeout(250);
     }
     expect(popped, 'a balloon was popped').toBe(true);
@@ -361,7 +354,7 @@ test.describe('layout', () => {
         const r = await page.evaluate(() => {
           const q = (s) => document.querySelector(s).getBoundingClientRect();
           const env = (document.querySelector('#ehost > *') || document.getElementById('ehost')).getBoundingClientRect();
-          const btns = [...document.querySelectorAll('#sact button')].map((b) => b.getBoundingClientRect());
+          const btns = [...document.querySelectorAll('#sact button')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect());
           return { env: { t: env.top, b: env.bottom, l: env.left, r: env.right }, title: q('.stitle').bottom, acts: btns.map((b) => ({ t: b.top, b: b.bottom, h: b.height })), vh: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
         });
         expect(r.acts.length, label).toBeGreaterThan(0);

@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>envelope fixture</title>
+<style>
+html,body{margin:0;background:#0f0b0d;color:#f7ede8;font-family:sans-serif;overflow-x:hidden}
+#stage{height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:0 20px;box-sizing:border-box;background:radial-gradient(90% 55% at 50% 45%,#3a1a22 0%,#0f0b0d 70%)}
+#ehost{width:100%;max-width:520px}
+#thumbs{display:grid;grid-template-columns:repeat(3,112px);gap:8px;padding:8px}
+#thumbs>*{width:112px!important}
+.ltr{background:#fbf4ea;color:#3a1c22;border-radius:6px;padding:24px;text-align:center;font:18px serif}
+</style></head><body>
+<div id="stage"><div id="ehost"></div></div>
+<div id="thumbs"></div>
+<script src="/sound.js"></script><script src="/envelope.js"></script>
+<script>
+window.mk = function (o) {
+  var l = document.createElement('div'); l.className = 'ltr';
+  l.innerHTML = '<h3>Our promise</h3><p>I will always make you tea in the morning, even when I am grumpy.</p><p>A &amp; J</p>';
+  return window.env = Envelope.create(document.getElementById('ehost'), Object.assign({ monogram: 'A \u2665 J', letter: l, state: 'open', tapToOpen: false }, o || {}));
+};
+</script></body></html>

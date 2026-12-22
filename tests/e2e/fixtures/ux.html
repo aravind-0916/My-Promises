@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ux fixture</title>
+<style>
+:root{--champ:#f5e3c3;--muted:#b9a39c;--line:rgba(245,227,195,.13);--gold:linear-gradient(135deg,#f7e4c2,#cf8f84);--goldInk:#2a1712}
+*{box-sizing:border-box;min-width:0}
+html,body{overflow-x:hidden;max-width:100%;touch-action:pan-y}
+html.lock,html.lock body{overflow:hidden}
+body{margin:0;background:#0f0b0d;color:#f7ede8;font:16px/1.5 system-ui}
+button{font:inherit;border:0;border-radius:999px;min-height:44px;padding:0 20px;color:inherit}
+.gold{background:var(--gold);color:var(--goldInk)}.ghost{background:#222}
+.item{display:block;width:100%;height:120px;margin-bottom:14px;border-radius:24px;background:#2a1d21}
+.veil{position:fixed;inset:0;z-index:19;background:rgba(5,3,4,.66);opacity:0;pointer-events:none;transition:opacity .2s}
+.veil.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;z-index:21;left:0;right:0;bottom:0;max-height:70vh;visibility:hidden;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;background:#1a1215;border-radius:30px 30px 0 0;padding:10px 18px 18px;transform:translate3d(0,105%,0);transition:transform .26s cubic-bezier(.2,.9,.25,1)}
+.sheet.open{transform:translate3d(0,0,0);visibility:visible}
+.sheet:not(.open){transition:transform .26s cubic-bezier(.2,.9,.25,1),visibility 0s .26s}
+.grab{width:40px;height:5px;border-radius:9px;background:#555;margin:0 auto 10px}
+.shead{display:flex;gap:8px;align-items:center}.shead h2{flex:1;margin:0;text-align:center}
+#stage{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;background:#2a1218;overflow:hidden}
+#stage.on{display:flex}
+canvas{display:block;width:100%;height:80px;background:#fff}
+input{width:100%;font-size:16px}
+</style>
+</head>
+<body>
+<main>
+ <section id="list"></section>
+</main>
+<div class="veil" id="veil"></div>
+<form class="sheet" id="sh" onsubmit="return false">
+ <div class="grab"></div>
+ <div class="shead"><h2 id="shTitle">Sheet</h2><button type="button" id="shClose">✕</button></div>
+ <canvas id="cv"></canvas>
+ <input id="in" type="text" value="x">
+ <button type="button" id="inner">Inner button</button>
+ <div id="filler" style="height:900px">content</div>
+</form>
+<div id="stage"><div class="stop"><button id="stBack" type="button">‹</button></div><div class="stitle"><h2>Stage</h2></div><div style="flex:1;width:100%"></div></div>
+<script>
+/* stand-in for app.js: the parts of window.MP that motion.js and ux.js use */
+(() => {
+  const q = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  const stack = [], subs = {}, log = [];
+  const mark = { p: 1, s: 2, dx: 0, dy: 0, t: 'X' };
+  const state = { names: { a: 'Stupid man', b: 'Amazing Jan' }, me: 'a', list: [
+    { id: 's1', text: 'a sealed one', created: 1, sealedAt: 2, mA: mark, mB: mark },
+    { id: 'd1', text: 'a draft one', created: 1, mA: {} }] };
+  const layout = () => {
+    stack.forEach((e, i) => { e.style.zIndex = 30 + i * 10; });
+    const top = stack[stack.length - 1];
+    $('veil').classList.toggle('open', !!top && top.id !== 'stage');
+    if (top) $('veil').style.zIndex = 30 + (stack.length - 1) * 10 - 1;
+    document.documentElement.classList.toggle('lock', stack.length > 0);
+  };
+  const MP = window.MP = {
+    state, log, firstRun: q.has('first'),
+    stack: () => stack.map(e => e.id), names: () => state.names,
+    save: () => log.push('save'), render, hasMark: (p, k) => !!p['m' + k.toUpperCase()], me: () => 'a', sealed: p => !!(p.mA && p.mB),
+    openOverlay(e) { if (stack.includes(e)) return false; stack.push(e); e.classList.add(e.id === 'stage' ? 'on' : 'open'); layout(); return true; },
+    closeOverlay(e) { const i = stack.indexOf(e); if (i < 0) return false; stack.splice(i, 1); e.classList.remove('on', 'open'); layout(); log.push('close:' + e.id); return true; },
+    makeSheet(id, title, html) {
+      let el = $(id); if (el) return el;
+      el = document.createElement('form'); el.id = id; el.className = 'sheet'; el.onsubmit = () => false;
+      el.innerHTML = `<div class="grab"></div><div class="shead"><h2>${title}</h2><button type="button" data-x aria-label="Close">✕</button></div><div class="sbody">${html}</div>`;
+      el.querySelector('[data-x]').onclick = () => MP.closeOverlay(el);
+      document.body.appendChild(el); window.Motion && Motion.sheet(el); return el;
+    },
+    openEditor: p => log.push('edit:' + p.id), askTearUp: p => log.push('tear:' + p.id), shareLetter: (p, why) => log.push('share:' + p.id + ':' + why),
+    on(n, f) { (subs[n] = subs[n] || []).push(f); },
+  };
+  window.emit = (n, a) => (subs[n] || []).forEach(f => f(a || {}));
+  function render() {
+    $('list').innerHTML = state.list.map(p => `<button type="button" class="item" data-${MP.sealed(p) ? 'open' : 'edit'}="${p.id}">${p.text}</button>`).join('');
+    emit('render');
+  }
+  $('list').addEventListener('click', e => { const b = e.target.closest('.item'); if (b && !stack.length) log.push('card:' + (b.dataset.open || b.dataset.edit)); });
+  $('inner').onclick = () => log.push('inner');
+  $('shClose').onclick = () => MP.closeOverlay($('sh'));
+  $('stBack').onclick = () => MP.closeOverlay($('stage'));
+  window.Sync = { supported: () => true, enable: () => { log.push('enable'); return Promise.resolve(); } };
+  render();
+})();
+</script>
+<script src="/js/motion.js"></script>
+<script src="/js/ux.js"></script>
+<script src="/js/debug.js"></script>
+<script>Motion.sheet(document.getElementById('sh')); Motion.swipeDown(document.getElementById('stage'), { onDismiss: () => MP.closeOverlay(document.getElementById('stage')) });</script>
+</body>
+</html>

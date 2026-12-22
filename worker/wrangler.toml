@@ -6,4 +6,13 @@ compatibility_date = "2024-11-01"
 ALLOWED_ORIGIN = "https://aravind-0916.github.io"
 
 # Secrets (set in the Cloudflare dashboard, never in this file):
-#   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY
+#   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY (optional APP_KEYS while rotating)
+
+# Reminders: a KV namespace bound as COUPLES, and a cron trigger.
+# Create the namespace (dashboard: Storage & Databases > KV), then put its id below if you deploy with wrangler.
+[[kv_namespaces]]
+binding = "COUPLES"
+id = "PASTE_YOUR_KV_NAMESPACE_ID"
+
+[triggers]
+crons = ["*/5 * * * *"]

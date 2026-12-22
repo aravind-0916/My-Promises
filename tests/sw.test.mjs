@@ -53,3 +53,85 @@ test('notificationclick opens the Home Screen app on the letter when no window i
   await waitable(handlers.notificationclick, { notification: { close() {}, data: { url: 'https://aravind-0916.github.io/My-Promises/#letter=zz' } } });
   assert.equal(JSON.stringify(opened), JSON.stringify(['https://aravind-0916.github.io/My-Promises/#letter=zz']));
 });
+
+/* ---------- caching and updates ---------- */
+const ROOT = 'https://aravind-0916.github.io/My-Promises/';
+function loadCache() {
+  const handlers = {}, store = new Map(), added = [], state = { skipped: 0, deleted: [], subscribed: [], messages: [] };
+  const cache = { addAll: async (rs) => { for (const r of rs) { added.push(r); store.set(r.url, 'cached:' + r.url); } }, match: async (k) => store.get(k) };
+  const self = {
+    location: { href: ROOT + 'sw.js' },
+    registration: { scope: ROOT, pushManager: { subscribe: async (o) => state.subscribed.push(o) } },
+    clients: { claim: async () => {}, matchAll: async () => [{ postMessage: (m) => state.messages.push(m) }] },
+    addEventListener: (n, f) => (handlers[n] = f), skipWaiting: () => state.skipped++,
+  };
+  class Req { constructor(url, o = {}) { this.url = url; this.cache = o.cache; } }
+  const caches = { open: async () => cache, keys: async () => ['my-promises-v11', 'my-promises-v12', 'another-app'], delete: async (k) => state.deleted.push(k) };
+  vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self, caches, fetch: async (r) => 'network:' + r.url, URL, Request: Req, console });
+  return { handlers, store, added, state };
+}
+const fire = async (h, url, extra = {}) => { let p; h.fetch({ request: { url, method: 'GET', mode: 'no-cors', ...extra }, respondWith: (x) => (p = x) }); return p === undefined ? 'passthrough' : await p; };
+
+test('install precaches every app file fresh, and does not skip waiting', async () => {
+  const { handlers, added, state } = loadCache();
+  await waitable(handlers.install, {});
+  assert.equal(state.skipped, 0);
+  assert.ok(added.every((r) => r.cache === 'reload'));
+  const paths = added.map((r) => r.url.slice(ROOT.length));
+  for (const f of ['', 'index.html', 'app.js', 'sound.js', 'envelope.js', 'js/splash.js', 'js/motion.js', 'js/store.js', 'js/art.js', 'js/art-worker.js', 'js/fx.js', 'js/sync.js', 'js/ux.js', 'js/features.js', 'js/debug.js', 'manifest.json']) assert.ok(paths.includes(f), f);
+  for (const f of fs.readdirSync(new URL('../fonts', import.meta.url))) if (f.endsWith('.woff2')) assert.ok(paths.includes('fonts/' + f), f);
+});
+
+test('every precached file exists (one missing file would fail the whole install)', async () => {
+  const { handlers, added } = loadCache();
+  await waitable(handlers.install, {});
+  const missing = added.map((r) => r.url.slice(ROOT.length) || 'index.html').filter((f) => !fs.existsSync(new URL('../' + f, import.meta.url)));
+  assert.deepEqual(missing, []);
+});
+
+test('activate deletes only old versions of this app', async () => {
+  const { handlers, state } = loadCache();
+  await waitable(handlers.activate, {});
+  assert.deepEqual(state.deleted, ['my-promises-v11']);
+});
+
+test('cache first for app files; navigations ignore the query; relay and other requests go to the network', async () => {
+  const { handlers } = loadCache();
+  await waitable(handlers.install, {});
+  assert.equal(await fire(handlers, ROOT + 'app.js'), 'cached:' + ROOT + 'app.js');
+  assert.equal(await fire(handlers, ROOT + '?debug=1', { mode: 'navigate' }), 'cached:' + ROOT + 'index.html');
+  assert.equal(await fire(handlers, ROOT + 'index.html?x=1#letter=a', { mode: 'navigate' }), 'cached:' + ROOT + 'index.html');
+  assert.equal(await fire(handlers, ROOT + 'app.js?v=2'), 'passthrough');
+  assert.equal(await fire(handlers, ROOT + 'other.html', { mode: 'navigate' }), 'passthrough');
+  assert.equal(await fire(handlers, 'https://promises-push.aravind-promises.workers.dev/health'), 'passthrough');
+  assert.equal(await fire(handlers, ROOT + 'app.js', { method: 'POST' }), 'passthrough');
+});
+
+test("skipWaiting only when asked with {type:'skip'}", () => {
+  const { handlers, state } = loadCache();
+  handlers.message({ data: { type: 'other' } }); handlers.message({ data: null });
+  assert.equal(state.skipped, 0);
+  handlers.message({ data: { type: 'skip' } });
+  assert.equal(state.skipped, 1);
+});
+
+test('pushsubscriptionchange subscribes again and tells the open app', async () => {
+  const { handlers, state } = loadCache();
+  await waitable(handlers.pushsubscriptionchange, { oldSubscription: { options: { applicationServerKey: 'KEY' } } });
+  assert.equal(state.subscribed[0].applicationServerKey, 'KEY'); assert.equal(state.subscribed[0].userVisibleOnly, true);
+  assert.equal(JSON.stringify(state.messages), '[{"type":"subscription"}]');
+});
+
+test('versioned script URLs of this release are served from the precache, other queries are not', async () => {
+  const fs2 = await import('node:fs');
+  const html = fs2.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = fs2.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const release = sw.match(/my-promises-v(\d+)/)[1];
+  const h = {}, self = { location: { href: 'https://x.test/app/sw.js', host: 'x.test' }, addEventListener: (n, f) => (h[n] = f), skipWaiting() {}, clients: {} };
+  const caches = { open: async () => ({ match: async (k) => 'cache:' + k }) };
+  vm.runInNewContext(sw, { self, caches, fetch: async (r) => 'network:' + r.url, URL, Request: function () {}, console });
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(scripts.length > 5);
+  for (const s of scripts) assert.equal(await fire(h, 'https://x.test/app/' + s), 'cache:https://x.test/app/' + s.split('?')[0], s);
+  assert.equal(await fire(h, 'https://x.test/app/app.js?v=' + (Number(release) + 1)), 'passthrough');
+});

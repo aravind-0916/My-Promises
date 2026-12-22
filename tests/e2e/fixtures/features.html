@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>features fixture</title>
+<style>
+:root{--line:rgba(245,227,195,.13);--muted:#b9a39c;--champ:#f5e3c3;--ink:#f7ede8;--serif:Georgia,serif;--hand:cursive}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0f0b0d;color:var(--ink);font:16px/1.5 sans-serif;overflow-x:hidden}
+button{font:inherit;color:inherit;border:0;border-radius:999px;min-height:44px;padding:0 20px}
+.ghost{background:rgba(245,227,195,.08);color:var(--champ);border:1px solid var(--line)}
+.gold{background:#eec3aa;color:#2a1712}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:94vh;overflow-y:auto;overflow-x:hidden;visibility:hidden;background:#1a1215;padding:10px 18px 18px;border-radius:30px 30px 0 0}
+.sheet.open{visibility:visible}
+.field{width:100%;font-size:16px;border:1px solid var(--line);border-radius:16px;padding:12px;background:#221a1d;color:var(--ink)}
+.lab{display:block;font-size:12px;text-transform:uppercase;color:var(--muted);margin:16px 0 6px}
+.row{display:flex;gap:10px;margin-top:18px}.row>*{flex:1}
+.hint{font-size:13px;color:var(--muted);text-align:center}
+.shead{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<main id="home"><header class="hero"><h1>My promises</h1></header><section id="list"></section></main>
+<div id="stage" style="display:none"><div id="extra"></div></div>
+<form class="sheet" id="st"><div class="sbody"><div id="stSlotStyle"></div><div id="stSlotSplash"></div><div id="stSlotData"></div></div></form>
+<script>
+/* Stubs that follow the build contract for window.MP, Envelope, Art and Splash. */
+(function () {
+  const handlers = {}, stack = [];
+  const rA = { p: 1, s: 2, dx: 40, dy: 10, t: 'ARAV' }, rB = { p: 3, s: 4, dx: -40, dy: 12, t: 'JAN' };
+  window.sample = (id, extra) => Object.assign({ id, created: Date.UTC(2025, 0, 5, 12), sealedAt: Date.UTC(2025, 0, 6, 12), text: 'to always share the last bite of dessert', note: '', who: 'both', kept: false, mA: rA, mB: rB }, extra);
+  window.__calls = { save: 0, render: 0, toast: [], viewed: [] };
+  const byId = (id) => document.getElementById(id);
+  window.MP = {
+    state: { v: 2, names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, since: '2024-02-29', me: 'a', list: [], style: { wax: 'crimson', mono: '' } },
+    on(n, f) { (handlers[n] = handlers[n] || []).push(f); },
+    emit(n, d) { (handlers[n] || []).forEach((f) => f(d || {})); },
+    save() { window.__calls.save++; },
+    render() { window.__calls.render++; MP.emit('render', {}); },
+    toast(t) { window.__calls.toast.push(t); },
+    stack: () => stack.map((e) => e.id),
+    openOverlay(el) { if (stack.includes(el)) return false; stack.push(el); el.style.zIndex = 30 + stack.length * 10; el.classList.add('open'); return true; },
+    closeOverlay(el) { const i = stack.indexOf(el); if (i < 0) return false; stack.splice(i, 1); el.classList.remove('open'); return true; },
+    makeSheet(id, title) {
+      if (byId(id)) return byId(id);
+      const f = document.createElement('form');
+      f.className = 'sheet'; f.id = id;
+      f.innerHTML = '<div class="shead"><h2></h2><button type="button" data-x aria-label="Close">✕</button></div><div class="sbody"></div>';
+      f.querySelector('h2').textContent = title;
+      f.querySelector('[data-x]').onclick = () => MP.closeOverlay(f);
+      document.body.appendChild(f);
+      return f;
+    },
+    viewSealed(p) { window.__calls.viewed.push(p.id); },
+    sealed: (p) => !!((p.mA || p.sigA) && (p.mB || p.sigB)),
+    names: () => MP.state.names,
+    monogram: () => MP.state.style.mono || 'A ♥ J',
+    wax: () => MP.state.style.wax,
+    fmt: (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+  };
+
+  const WAX = {
+    crimson: { name: 'Crimson', light: '#d8345f', mid: '#a3123a', dark: '#5e0820' },
+    rose: { name: 'Rose gold', light: '#f2b8a8', mid: '#c97f72', dark: '#80463f' },
+    navy: { name: 'Navy', light: '#4563b4', mid: '#22346f', dark: '#0e1738' },
+    emerald: { name: 'Emerald', light: '#2f9c74', mid: '#12684b', dark: '#063526' },
+  };
+  const disc = (px, color) => { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); x.fillStyle = color; x.beginPath(); x.arc(px / 2, px / 2, px / 2, 0, 7); x.fill(); return c; };
+  window.__thumbs = [];
+  window.Envelope = {
+    WAX,
+    thumb(o) { window.__thumbs.push(o); const e = document.createElement('div'); e.style.cssText = 'width:84px;height:58px;background:' + WAX[o.wax].mid; return e; },
+    sealBitmap: async (mono, wax, px) => { const c = disc(px, WAX[wax].mid), x = c.getContext('2d'); x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = px / 6 + 'px serif'; x.fillText(mono, px / 2, px / 2); return c; },
+  };
+  window.Art = { mark: async (k) => { const c = document.createElement('canvas'); c.width = 300; c.height = 150; const x = c.getContext('2d'); x.strokeStyle = k === 'a' ? '#1f4fbf' : '#d6245e'; x.lineWidth = 8; for (let r = 10; r < 70; r += 14) { x.beginPath(); x.ellipse(110, 75, r * 0.8, r, 0, 0, 7); x.stroke(); } x.beginPath(); x.arc(200, 75, 60, 0, 7); x.stroke(); return c.toDataURL(); } };
+  window.__splash = { art: null, previews: 0 };
+  window.Splash = {
+    fromImage: async (f) => { if (!/^image\//.test(f.type)) throw new Error('no'); return { w: 2, h: 2, d: 'AAAAAA==' }; },
+    save(a) { window.__splash.art = a; }, clear() { window.__splash.art = null; }, load: () => window.__splash.art, preview() { window.__splash.previews++; },
+  };
+})();
+</script>
+<script src="../../../js/store.js"></script>
+<script src="../../../js/features.js"></script>
+</body>
+</html>
