@@ -30,3 +30,20 @@ test('the second seal asks to confirm, then seals', async ({ page }) => {
   await ceremonyDone(page);
   expect((await state(page)).list[0].sealedAt).toBeGreaterThan(0);
 });
+
+test('a promise and a pairing that arrived by notification apply on opening, without a tap', async ({ page }) => {
+  await boot(page, { data: { v: 2, me: 'a', list: [] } });
+  await page.evaluate(async () => {
+    const letter = MP.linkFor({ id: 'inb1', created: 1, text: 'from your phone', who: 'b', mB: { p: 1, s: 2, dx: 0, dy: 0, t: 'JAN' } });
+    const pair = MP.base() + '#pair=' + MP.b64u.enc(JSON.stringify({ w: 'b', s: { endpoint: 'https://web.push.apple.com/fake-B', keys: {} }, b: 1 }));
+    const box = await caches.open('mp-inbox');
+    await box.put(new URL('inbox/1', location.href).href, new Response(pair));
+    await box.put(new URL('inbox/2', location.href).href, new Response(letter));
+  });
+  // coming back to the app (Playwright's WebKit drops CacheStorage on reload, so no reload here)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.locator('#list .item')).toContainText('from your phone');
+  const s = await state(page);
+  expect(s.push.partnerSub.endpoint).toContain('fake-B');
+  expect(await page.evaluate(async () => (await (await caches.open('mp-inbox')).keys()).length)).toBe(0);
+});

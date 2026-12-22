@@ -1,4 +1,4 @@
-const C='my-promises-v16'; // bump on every release
+const C='my-promises-v17'; // bump on every release
 const FILES=['./','index.html','app.js','sound.js','envelope.js',
  'js/splash.js','js/motion.js','js/store.js','js/art.js','js/art-worker.js','js/fx.js','js/sync.js','js/ux.js','js/features.js','js/debug.js',
  'fonts/caveat-latin.woff2','fonts/caveat-latin-ext.woff2','fonts/playfair-latin.woff2','fonts/playfair-latin-ext.woff2','fonts/playfair-italic-latin.woff2','fonts/playfair-italic-latin-ext.woff2',
@@ -32,6 +32,8 @@ self.addEventListener('push',e=>{
  const title=d.title||'My promises',url=d.url||'./';
  e.waitUntil((async()=>{
   // tell an open app right away (it applies pairing / merges sealed letters), but always show a notification: iOS requires it
+  // keep what arrived: the app applies it when next opened, even if the notification is never tapped
+  if(d.url)try{const box=await caches.open('mp-inbox');await box.put(new URL('inbox/'+Date.now()+'-'+Math.random().toString(36).slice(2),self.location.href).href,new Response(d.url))}catch(_){}
   const cs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
   await self.registration.showNotification(title,{body:d.body||'',icon:'icon-180.png',badge:'icon-180.png',tag:d.tag||'mp',renotify:true,data:{url}});
   for(const c of cs)c.postMessage({type:'push',url,title,body:d.body||''});

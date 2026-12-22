@@ -463,6 +463,13 @@ function receive(L){
 }
 /* every way a link can arrive goes through here */
 const LINK=/#([a-z]+)=([A-Za-z0-9_-]+)/;
+/* notifications the service worker kept: merge them quietly (pairing, seals, receipts), oldest first */
+let draining=null;
+function drainInbox(){
+ if(!window.caches)return Promise.resolve();
+ return draining||(draining=(async()=>{try{const box=await caches.open('mp-inbox');for(const k of await box.keys()){const r=await box.match(k),u=r&&await r.text();await box.delete(k);if(!u)continue;
+   const L=/#letter=/.test(u)&&readLetter(u);if(L){mergeLetter(L);render()}else handleUrl(u,{fromPush:true})}}catch(e){}draining=null})());
+}
 function handleUrl(str,opts={}){
  const m=LINK.exec(str||'');if(!m)return false;
  if(m[1]==='letter'){const L=readLetter(str);if(L){receive(L);return true}return false}
@@ -524,6 +531,7 @@ addEventListener('DOMContentLoaded',()=>{
   handleUrl(u,{fromPush:d.type==='push'})});
  navigator.serviceWorker?.startMessages?.();
  emit('ready');
+ drainInbox();document.addEventListener('visibilitychange',()=>{if(!document.hidden)drainInbox()});
  (window.requestIdleCallback||setTimeout)(prewarmEnv);
 });
 })();
