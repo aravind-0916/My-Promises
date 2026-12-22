@@ -19,7 +19,7 @@ function toast(t,{action,ms}={}){
  e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(hideToast,ms||2400);
 }
 
-const KEY='ourPromises.v1',DEF={a:'Stupid man',b:'Amazing Jan'};
+const KEY='ourPromises.v1',DEF={a:'Aravi',b:'Amazing Jan'};
 /* migrate: fill in every field an older save may lack, never drop anything (sigA/sigB, code and unknown keys survive) */
 const WAXES=['crimson','rose','navy','emerald'],obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 function migrate(s){
@@ -27,6 +27,7 @@ function migrate(s){
  if(!s||typeof s!=='object'||!Array.isArray(s.list))return o;
  const r={...o,...s,v:2};
  r.names={...DEF,...obj(s.names)};r.seals={...o.seals,...obj(s.seals)};
+ if(r.names.a==='Stupid man')r.names.a=DEF.a;
  r.style={...o.style,...obj(s.style)};if(!WAXES.includes(r.style.wax))r.style.wax='crimson';
  r.daily={...o.daily,...obj(s.daily)};
  if(r.me!=='a'&&r.me!=='b')r.me='a';
@@ -446,7 +447,7 @@ function receive(L){
   if(tk!==stageTok)return;
   if(missing==='wait')actions([['Done','gold',closeStage]]);
   else if(missing)actions([['Add my seal ♥','gold',()=>{const p=mergeLetter(L);state.me=missing;save();closeStage();openEditor(p,{side:missing,onlyMine:true,fromLetter:true})}],['Save to my promises','ghost',()=>{mergeLetter(L);closeStage();toast('Saved to your promises ♥')}]]);
-  else actions([['Done','gold',closeStage],['Copy link for my app','ghost',async()=>{try{await navigator.clipboard.writeText(linkFor(merged));toast('Copied. In the app: ⚙️ → Open a letter')}catch(e){prompt('Copy this link',linkFor(merged))}}]]);
+  else actions([['Done','gold',closeStage]]);
   emit('received',{promise:merged||L.p,extra:extraSlot(),received:true,from:L.from})};
  $('ehost').onclick=doOpen;
  actions([['Open the envelope','gold',doOpen]]);
@@ -459,19 +460,19 @@ function handleUrl(str,opts={}){
  const fn=linkHandlers[m[1]];if(!fn)return false;
  try{return fn(JSON.parse(b64u.dec(m[2])),opts)!==false}catch(e){return false}
 }
-$('letterGo').onclick=()=>{const v=$('letterIn').value;if(!LINK.test(v)){toast('That is not a letter link');return}closeOverlay($('st'));$('letterIn').value='';if(!handleUrl(v))toast('That is not a letter link')};
+
 
 /* settings */
 let meSel='a';
 const drawMe=()=>{$('meSeg').innerHTML=[['a',state.names.a],['b',state.names.b]].map(([v,t])=>`<button type="button" data-me="${v}" aria-pressed="${meSel===v}">${esc(t)}</button>`).join('')};
 $('meSeg').onclick=e=>{const b=e.target.closest('button');if(b){meSel=b.dataset.me;drawMe()}};
-const openSettings=()=>{$('na').value=state.names.a;$('nb').value=state.names.b;$('sa').value=sealName('a');$('sb').value=sealName('b');$('since').value=state.since||'';meSel=state.me||'a';drawMe();$('inviteRow').hidden=meSel!=='a';$('inviteBtn').textContent=`Send ${state.names.b} the invitation 💌`;show($('st'));emit('settings',{sheet:$('st')})};
+const openSettings=()=>{$('since').value=state.since||'';meSel=state.me||'a';drawMe();$('inviteRow').hidden=meSel!=='a';$('inviteBtn').textContent=`Send ${state.names.b} the invitation 💌`;show($('st'));emit('settings',{sheet:$('st')})};
 $('setBtn').onclick=openSettings;
 $('inviteBtn').onclick=async()=>{const to=state.names.b,url=base()+'?for=jan',text=`💌 My Promises\nAn invitation, just for you, ${to} ♥`;
  try{if(navigator.share){await navigator.share({title:'My Promises 💌',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Invitation copied. Paste it to '+to)}catch(e){prompt('Copy this link',url)}};
 $('nA').onclick=openSettings;$('nB').onclick=openSettings;
-$('st').addEventListener('submit',e=>{e.preventDefault();state.names={a:$('na').value.trim()||DEF.a,b:$('nb').value.trim()||DEF.b};state.seals={a:$('sa').value.trim().toUpperCase()||'ARAV',b:$('sb').value.trim().toUpperCase()||'JAN'};state.since=$('since').value||'';state.me=meSel;save();closeOverlay($('st'));render();prewarmEnv();emit('save-settings');toast('Saved ♥')});
+$('st').addEventListener('submit',e=>{e.preventDefault();state.since=$('since').value||'';state.me=meSel;save();closeOverlay($('st'));render();prewarmEnv();emit('save-settings');toast('Saved ♥')});
 $('bkBtn').onclick=async()=>{
  const data=JSON.parse(JSON.stringify(state)),pending=[];delete data.trash;emit('backup',{data,pending});await Promise.all(pending).catch(()=>{});
  const b=new Blob([JSON.stringify(data)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);const d=new Date();a.download=`my-promises-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('bkNote').textContent='Backup created. Save it to iCloud Drive.'};
@@ -487,7 +488,7 @@ function restore(raw){
  if(!state.push.partnerSub&&d.push.partnerSub)state.push.partnerSub=d.push.partnerSub;
  save();render();emit('restored',{data:raw});return n;
 }
-$('rsIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const n=restore(JSON.parse(await f.text()));$('bkNote').textContent=`Restored ${n} promise${n===1?'':'s'}.`}catch(_){$('bkNote').textContent='That file is not a My promises backup.'}e.target.value=''};
+
 
 /* boot */
 document.querySelectorAll('.sheet').forEach(wireSheet);

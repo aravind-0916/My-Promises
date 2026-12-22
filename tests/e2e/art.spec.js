@@ -10,7 +10,7 @@ test('sync generators match the original app.js pixel for pixel', async ({ page 
     const res = [];
     for (const [k, seed] of [['a', 1], ['b', 123456789], ['a', 4294967295], ['b', 2654435761]]) for (const dpr of [1, 2]) {
       res.push(diff(px(Art.genPrint(Art.INK[k], dpr, seed).c), px(Original.genPrint(Original.INK[k], dpr, seed).c)));
-      res.push(diff(px(Art.genSeal('Stupid man', Art.INK[k], dpr, seed).c), px(Original.genSeal('Stupid man', Original.INK[k], dpr, seed).c)));
+      res.push(diff(px(Art.genSeal('Aravi', Art.INK[k], dpr, seed).c), px(Original.genSeal('Aravi', Original.INK[k], dpr, seed).c)));
     }
     return res;
   });

@@ -111,11 +111,10 @@
   async function syncCouple(partnerDead) {
     if (!hasRelay() || !S().couple || !P().mySub) return false;
     const d = daily();
-    const r = await api('/couple', { couple: S().couple, who: me(), subscription: P().mySub, prefs: { daily: !!d.on, time: d.time, anniv: false, since: S().since || '' } });
+    const r = await api('/couple', { couple: S().couple, who: me(), subscription: P().mySub, prefs: { daily: false, time: d.time, anniv: false, since: S().since || '' } });
     relayOld = r.status === 404 || r.status === 501;
     coupleState = r.ok ? 'ok' : relayOld ? '' : 'error';
     if (r.ok && validSub(r.j.partner)) adoptFromRelay(r.j.partner, partnerDead);
-    drawDaily();
     return r.ok;
   }
   /* Only adopt the relay's copy when it CHANGED since we last saw it, so a newer pairing link is never undone by a stale record. */
@@ -368,45 +367,8 @@
     if ($('pushOn')) $('pushOn').disabled = !supported();
     if ($('pairBtn')) { $('pairBtn').disabled = !p.mySub; $('pairBtn').textContent = p.partnerSub ? 'Re-pair' : 'Pair our phones'; }
     if ($('unpairBtn')) $('unpairBtn').hidden = !p.partnerSub;
-    drawDaily();
   }
 
-  const round5 = (v) => {
-    const m = /^(\d{1,2}):(\d\d)/.exec(v || '');
-    if (!m) return '08:00';
-    const t = Math.min(1435, Math.round((+m[1] * 60 + +m[2]) / 5) * 5);
-    return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
-  };
-  function buildDaily() {
-    const slot = $('stSlotDaily');
-    if (!slot || slot.querySelector('#dailyOn')) return;
-    slot.innerHTML = `<span class="lab sy-h">Reminders</span>
-<label class="sy-opt"><input type="checkbox" id="dailyOn"><span>“Today's promise ♥” every day</span></label>
-<label class="sy-opt"><span>Time (India, IST)</span><input type="time" class="field" id="dailyTime" step="300"></label>
-<p class="hint" id="dailyNote" role="status"></p>`;
-    const change = () => {
-      const d = daily();
-      d.on = $('dailyOn').checked; d.anniv = false; d.time = round5($('dailyTime').value);
-      $('dailyTime').value = d.time;
-      save();
-      if (d.on && P().mySub && hasRelay()) ensureCouple();
-      drawDaily(); syncCouple();
-    };
-    for (const id of ['dailyOn', 'dailyTime']) $(id).addEventListener('change', change);
-  }
-  function drawDaily() {
-    if (!$('dailyOn') || !MP()) return;
-    const d = daily(), on = d.on;
-    $('dailyOn').checked = !!d.on;
-    if (document.activeElement !== $('dailyTime')) $('dailyTime').value = d.time;
-    let n = '';
-    if (on && !P().mySub) n = 'Turn on notifications above to receive reminders.';
-    else if (on && !hasRelay()) n = 'Paste the relay key above to schedule reminders.';
-    else if (on && relayOld) n = 'Your relay is an older version. Update the Cloudflare Worker (see worker/README.md) to get reminders.';
-    else if (on && coupleState === 'error') n = 'Could not reach the relay. It will try again next time.';
-    else if (on && coupleState === 'ok') n = 'Scheduled ✓';
-    $('dailyNote').textContent = n;
-  }
 
   const CSS = `.sy-h{margin-top:26px}
 .sy-row{margin-top:8px}.sy-row>button{flex:0 0 auto}.sy-row>#unpairBtn{flex:1}
@@ -423,10 +385,9 @@
     if (started || !MP() || !MP().on) return;
     started = true;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    buildPush(); buildDaily(); drawStatus();
+    buildPush(); drawStatus();
     MP().on('settings', () => {
-      buildPush(); buildDaily();
-      if ($('relayIn')) $('relayIn').value = hasRelay() ? P().relay.url + ' ' + P().relay.key : '';
+      buildPush();      if ($('relayIn')) $('relayIn').value = hasRelay() ? P().relay.url + ' ' + P().relay.key : '';
       drawStatus();
     });
     MP().on('save-settings', () => { drawStatus(); syncCouple(); });

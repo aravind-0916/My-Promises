@@ -645,50 +645,6 @@
     if (!s.style || typeof s.style !== 'object') s.style = { wax: 'crimson', mono: '' };
     return s.style;
   }
-  function styleSettings(sheet) {
-    const root = slotFor(sheet, 'stSlotStyle', 'ft-style');
-    if (!root) return;
-    const table = waxTable(), swatches = h('div', { class: 'ft-swatches', role: 'group', 'aria-label': 'Wax colour' });
-    const mono = h('input', { class: 'field', id: 'ftMono', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'e.g. A\u2665J' });
-    const prev = h('canvas', { role: 'img', 'aria-label': 'Seal preview' });
-    let paintId = 0;
-    const paint = async () => {
-      const id = ++paintId, art = await sealArt(168);
-      if (id !== paintId || !art) return;
-      prev.width = prev.height = 168;
-      prev.getContext('2d').drawImage(art, 0, 0, 168, 168);
-    };
-    const apply = () => { MP.save(); MP.render(); paint(); };
-    const press = () => swatches.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wax === waxName())));
-    for (const key of Object.keys(table)) {
-      const w = table[key], dot = h('i', { 'aria-hidden': 'true' });
-      dot.style.background = 'radial-gradient(circle at 36% 30%,' + w.light + ',' + w.mid + ' 55%,' + w.dark + ')';
-      const b = btn('', undefined, { 'data-wax': key, 'aria-label': w.name + ' wax' });
-      b.append(dot, h('span', { text: w.name }));
-      b.addEventListener('click', () => { styleState().wax = key; press(); apply(); });
-      swatches.appendChild(b);
-    }
-    mono.value = styleState().mono || '';
-    let t = 0;
-    const commit = () => {
-      clearTimeout(t);
-      const chars = Array.from(mono.value.replace(/^\s+/, ''));
-      if (chars.length > 5) mono.value = chars.slice(0, 5).join('');
-      const v = chars.slice(0, 5).join('').trim();
-      if (v === (styleState().mono || '')) return;
-      styleState().mono = v;
-      apply();
-    };
-    mono.addEventListener('input', (e) => { if (e.isComposing) return; clearTimeout(t); t = setTimeout(commit, 200); });
-    mono.addEventListener('change', commit);
-    mono.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); mono.blur(); } });
-    root.append(h('span', { class: 'lab', text: 'Wax colour' }), swatches,
-      h('label', { class: 'lab', for: 'ftMono', text: 'Seal letters (up to 5)' }),
-      h('div', { class: 'ft-mono' }, mono, prev));
-    press();
-    paint();
-  }
-
   /* ------------------------------------------------ settings: photo splash */
   function splashSettings(sheet) {
     const root = slotFor(sheet, 'stSlotSplash', 'ft-splash');
@@ -768,7 +724,6 @@
   MP.on('restored', onRestored);
   MP.on('settings', (d) => {
     const sheet = d && d.sheet;
-    styleSettings(sheet);
     splashSettings(sheet);
     dataSettings(sheet);
   });

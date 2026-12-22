@@ -54,5 +54,5 @@ test('migration keeps legacy fields and fills in new ones', async ({ page }) => 
   expect(m.list[0]).toMatchObject({ id: 'o', sigA: 'data:x', sigB: 'data:y', kept: false, who: 'both', note: '' });
   expect(m).toMatchObject({ me: 'a', since: '2020-01-01', code: 'KEEP', push: {}, seals: { a: 'ARAV', b: 'JAN' } });
   expect(await page.evaluate(() => MP.migrate(null).list)).toEqual([]);
-  expect(await page.evaluate(() => MP.migrate('garbage').names.a)).toBe('Stupid man');
+  expect(await page.evaluate(() => MP.migrate('garbage').names.a)).toBe('Aravi');
 });

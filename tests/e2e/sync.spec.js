@@ -44,7 +44,7 @@ async function relay(page, opts = {}) {
   return r;
 }
 const pairedData = (extra = {}, push = {}) => ({
-  names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [sealedPromise('s1', 'to always share')],
+  names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [sealedPromise('s1', 'to always share')],
   push: { mySub: sub('A'), partnerSub: sub('B'), relay: { url: RELAY, key: KEY }, announced: true, ...push }, couple: 'c'.repeat(32), ...extra,
 });
 const open = async (page, data, { granted = true } = {}) => boot(page, { data, extraInit: `(${fakePush})(${JSON.stringify({ tag: 'A', granted })})` });
@@ -149,25 +149,7 @@ test('unpair needs two taps, leaves the relay record and clears the queue', asyn
   await expect.poll(() => r.leave).toEqual([{ couple: 'c'.repeat(32), who: 'a' }]);
 });
 
-test('daily opt-in: saved, rounded to 5 minutes, posted to the relay', async ({ page }) => {
-  const r = await relay(page);
-  await open(page, pairedData({ since: '2024-02-14' }));
-  await settings(page);
-  await page.locator('#dailyOn').check();
-  await page.locator('#dailyTime').fill('07:43'); await page.locator('#dailyTime').dispatchEvent('change');
-  await expect(page.locator('#annivOn')).toHaveCount(0);
-  await expect.poll(async () => (await state(page)).daily).toEqual({ on: true, time: '07:45', anniv: false });
-  await expect.poll(() => r.couple.at(-1)?.prefs).toEqual({ daily: true, time: '07:45', anniv: false, since: '2024-02-14' });
-  await expect(page.locator('#dailyNote')).toContainText('Scheduled');
-});
 
-test('an old relay (404) is explained, and pushes still work', async ({ page }) => {
-  await relay(page, { coupleStatus: 404 });
-  await open(page, pairedData({ daily: { on: true, time: '08:00', anniv: false } }));
-  await settings(page);
-  await expect(page.locator('#dailyNote')).toContainText('older version');
-  expect(await send(page)).toMatchObject({ ok: true });
-});
 
 test('opened receipt and reactions arriving by link are stored once', async ({ page }) => {
   await relay(page);
@@ -189,19 +171,19 @@ test('sending a reaction pushes a #react link', async ({ page }) => {
   await page.getByRole('button', { name: 'Send a kiss' }).click();
   await expect.poll(() => r.send.length).toBe(1);
   expect(r.send[0].url).toContain('#react='); expect(dec(r.send[0].url)).toMatchObject({ id: 's1', r: 'kiss', from: 'a' });
-  expect(r.send[0].title).toContain('Stupid man sent you a kiss');
+  expect(r.send[0].title).toContain('Aravi sent you a kiss');
 });
 
 test('opening a received letter sends one receipt', async ({ page }) => {
   const r = await relay(page);
   await open(page, pairedData({ list: [] }));
-  const letter = { v: 1, id: 'L1', t: 'hello', n: '', w: 'both', c: 1, z: 2, f: 'b', na: 'Stupid man', nb: 'Amazing Jan', sa: 'ARAV', sb: 'JAN', A: H.rA, B: H.rB };
+  const letter = { v: 1, id: 'L1', t: 'hello', n: '', w: 'both', c: 1, z: 2, f: 'b', na: 'Aravi', nb: 'Amazing Jan', sa: 'ARAV', sb: 'JAN', A: H.rA, B: H.rB };
   for (let i = 0; i < 2; i++) {
     await page.evaluate((u) => MP.handleUrl(u), '#letter=' + enc(letter));
     await openEnvelope(page);
     await page.click('#stBack');
   }
   await expect.poll(() => r.send.length).toBe(1);
-  expect(r.send[0].title).toBe('💌 Stupid man opened your promise'); expect(r.send[0].url).toContain('#opened=');
+  expect(r.send[0].title).toBe('💌 Aravi opened your promise'); expect(r.send[0].url).toContain('#opened=');
   expect((await state(page)).list[0].openedSent).toBe(true);
 });

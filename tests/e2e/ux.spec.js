@@ -353,7 +353,7 @@ test.describe('motion and debug', () => {
 /* the same behaviour inside the real app (index.html + app.js) */
 test.describe('in the app', () => {
   const H = require('./helpers');
-  const seeded = () => ({ names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [H.sealedPromise('s1', 'to always share the last bite')] });
+  const seeded = () => ({ names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [H.sealedPromise('s1', 'to always share the last bite')] });
 
   test('first launch shows onboarding once; closing it leaves a clean home', async ({ page }) => {
     await H.boot(page, { onboarding: true });

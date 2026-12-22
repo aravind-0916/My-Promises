@@ -56,7 +56,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 14. ⚙️ → **Download all as a PDF promise book** → wait → tap again → Save to Files → open it.
 15. Mark a promise kept and add a note and a photo.
 16. Tap **Memories** on the home screen and scroll.
-17. ⚙️ → change the wax colour and seal letters.
+17. ⚙️ shows only: Together since, whose phone, the invitation, splash photo, notifications and Save backup.
 18. ⚙️ → **Choose a photo of us** → Preview.
 19. Turn on Airplane Mode and reopen the app: it looks the same. Turn it off.
 
@@ -68,8 +68,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 24. B: open that promise → tap heart, hug or kiss. A gets the push and sees the emoji float.
 25. A: turn on Airplane Mode, seal and send a promise → "Saved to send". Turn it off and open the app: B gets it.
 
-### Reminders (only after you deploy the new Worker, see worker/README.md)
-26. Both: ⚙️ → turn on the daily reminder, pick a time 10 minutes from now (IST).
-27. Lock both phones. Both get "Today's promise ♥" within 5 minutes of that time.
-28. Send Jan the invitation (⚙️ → **Send … the invitation**). On her phone: open the link, check ⚙️ shows the phone as hers, then **Share → Add to Home Screen**.
-29. ⚙️ → **Unpair** (tap twice), then pair again: it works, with no duplicate notifications.
+
+### Invitation
+26. ⚙️ → **Send Amazing Jan the invitation**. On her phone: open the link, then **Share → Add to Home Screen**, open the new icon and check ⚙️ shows the phone as hers.
+27. ⚙️ → **Unpair** (tap twice), then pair again: it works, with no duplicate notifications.

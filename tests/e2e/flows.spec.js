@@ -2,7 +2,7 @@ const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
 const { boot, shot, expectClean, stamp, writePromise, actionBtn, ceremonyDone, openEnvelope, state, sealedPromise } = H;
 
-const seeded = (list = [sealedPromise('s1', 'to always share the last bite')]) => ({ names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, since: '2024-02-14', me: 'a', code: '', list });
+const seeded = (list = [sealedPromise('s1', 'to always share the last bite')]) => ({ names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, since: '2024-02-14', me: 'a', code: '', list });
 
 test.describe('first launch', () => {
   test('splash, then home with an empty state', async ({ page }, info) => {
@@ -13,7 +13,7 @@ test.describe('first launch', () => {
     await expect(page.locator('#splash')).toHaveCount(0, { timeout: 5000 });
     await expect(page.locator('h1')).toHaveText('My promises');
     await expect(page.locator('#list .empty h3')).toHaveText('Our promise book is empty');
-    await expect(page.locator('#nA')).toHaveText('Stupid man');
+    await expect(page.locator('#nA')).toHaveText('Aravi');
     await expect(page.locator('#nB')).toHaveText('Amazing Jan');
     await expectClean(page);
     await shot(page, '02-home-empty', info);
@@ -27,7 +27,7 @@ test.describe('create and seal', () => {
     await writePromise(page, 'to always share the last bite of dessert 🍰');
     await shot(page, '03-editor-step1', info);
     await page.click('#s1Next');
-    await expect(page.locator('#edTitle')).toHaveText('Stupid man seals');
+    await expect(page.locator('#edTitle')).toHaveText('Aravi seals');
     await expect(page.locator('#q2')).toContainText('last bite of dessert');
     await stamp(page, 'A');
     await shot(page, '04-editor-stamped', info);
@@ -160,7 +160,7 @@ test.describe('draft', () => {
     await expect(card).toContainText('Waiting for Amazing Jan');
     await shot(page, '11-home-draft', info);
     await page.click('#list .item');
-    await expect(page.locator('#edTitle')).toHaveText('Stupid man seals');
+    await expect(page.locator('#edTitle')).toHaveText('Aravi seals');
     await stamp(page, 'A');
     await page.click('#s2Next');
     await stamp(page, 'B');
@@ -207,7 +207,7 @@ test.describe('send for seal (two phones)', () => {
     await expect(jan.locator('#s3Next')).toHaveText('Seal forever ♥');
     await jan.click('#s3Next');
     await ceremonyDone(jan);
-    await actionBtn(jan, 'Send to Stupid man').click();
+    await actionBtn(jan, 'Send to Aravi').click();
     await expect.poll(() => jan.evaluate(() => window.__shared.length)).toBe(1);
     const linkB = await jan.evaluate(() => window.__shared[0].url);
     await jan.click('#sact .ghost'); await expectClean(jan);
@@ -232,41 +232,29 @@ test.describe('send for seal (two phones)', () => {
 });
 
 test.describe('settings and data', () => {
-  test('edit names/seals/since, no horizontal overflow, backup and restore round trip', async ({ page }, info) => {
+  test('settings are short: since, phone, invite, backup; no overflow', async ({ page }, info) => {
     await boot(page, { data: seeded() });
     await page.click('#setBtn');
     await expect(page.locator('#st')).toHaveClass(/open/);
     await page.waitForTimeout(350);
     await shot(page, '15-settings', info);
+    for (const sel of ['#na', '#nb', '#sa', '#sb', '#letterIn', '#rsIn', '#ftMono', '#dailyOn', '#dailyTime', '.ft-swatches']) await expect(page.locator(sel), sel).toHaveCount(0);
     for (const sel of ['html', 'body', '#st']) { const o = await H.overflowOf(page, sel); expect(o.sw, sel + ' overflows').toBeLessThanOrEqual(o.cw); }
-    await page.fill('#na', 'Arav'); await page.fill('#nb', 'Jan'); await page.fill('#sa', 'arv'); await page.fill('#sb', 'jn');
     await page.fill('#since', '2023-05-01');
-    for (const sel of ['html', '#st']) { const o = await H.overflowOf(page, sel); expect(o.sw).toBeLessThanOrEqual(o.cw); }
     await page.locator('#st button[type=submit]').click();
     await expectClean(page);
-    await expect(page.locator('#nA')).toHaveText('Arav');
+    await expect(page.locator('#nA')).toHaveText('Aravi');
     await expect(page.locator('#days b')).toBeVisible();
-    const st = await state(page);
-    expect(st.names).toEqual({ a: 'Arav', b: 'Jan' }); expect(st.seals).toEqual({ a: 'ARV', b: 'JN' }); expect(st.since).toBe('2023-05-01');
-    // backup
+    expect((await state(page)).since).toBe('2023-05-01');
     await page.click('#setBtn'); await page.waitForTimeout(350);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bkBtn')]);
     expect(dl.suggestedFilename()).toMatch(/^my-promises-backup-\d{4}-\d\d-\d\d\.json$/);
-    const file = info.outputPath('backup.json'); await dl.saveAs(file);
-    await page.click('#st [data-close]');
-    // wipe, restore
-    await page.evaluate(() => { MP.state.list.length = 0; MP.save(); MP.render(); });
-    await expect(page.locator('#list .empty')).toBeVisible();
-    await page.click('#setBtn'); await page.waitForTimeout(350);
-    await page.setInputFiles('#rsIn', file);
-    await expect(page.locator('#bkNote')).toHaveText('Restored 1 promise.');
-    await page.click('#st [data-close]');
-    await expect(page.locator('#list .sealedCard')).toHaveCount(1);
-    // a bad file is refused
-    await page.click('#setBtn'); await page.waitForTimeout(350);
-    await page.setInputFiles('#rsIn', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') });
-    await expect(page.locator('#bkNote')).toContainText('not a My promises backup');
     expect(page.errors).toEqual([]);
+  });
+
+  test('the old nickname in saved data becomes Aravi', async ({ page }) => {
+    await boot(page, { data: { ...seeded(), names: { a: 'Stupid ' + 'man', b: 'Amazing Jan' } } });
+    await expect(page.locator('#nA')).toHaveText('Aravi');
   });
 
   test('no horizontal overflow on any sheet or page', async ({ page }, info) => {
@@ -303,9 +291,6 @@ test.describe('overlays', () => {
       await expect.poll(() => page.evaluate(() => MP.stack().length), { message: how }).toBe(0);
       await expectClean(page, 'settings ' + how);
     }
-    // settings -> paste a bad link keeps things sane
-    await page.click('#setBtn'); await page.fill('#letterIn', 'https://x.test/#letter=@@@'); await page.click('#letterGo');
-    await expect(page.locator('#toast')).toContainText('not a letter link'); await page.keyboard.press('Escape'); await expectClean(page);
     // stage via the list, double-tapped
     await page.dblclick('#list .item'); expect(await page.evaluate(() => MP.stack())).toEqual(['stage']);
     await page.keyboard.press('Escape'); await expectClean(page, 'stage esc');
@@ -372,7 +357,7 @@ test.describe('layout', () => {
 
 test.describe('data compatibility', () => {
   test('old saves (sigA/sigB images, no push/seals fields) still load and render', async ({ page }, info) => {
-    const old = { names: { a: 'Stupid man', b: 'Amazing Jan' }, since: '2022-01-01', me: 'b', code: 'ABCD-EFGH', list: [
+    const old = { names: { a: 'Aravi', b: 'Amazing Jan' }, since: '2022-01-01', me: 'b', code: 'ABCD-EFGH', list: [
       { id: 'old1', created: 1600000000000, text: 'legacy sealed promise', note: 'n', who: 'both', kept: true, sealedAt: 1600000100000, sigA: H.LEGACY_PNG, sigB: H.LEGACY_PNG },
       { id: 'old2', created: 1600000200000, text: 'legacy half-sealed', who: 'a', kept: false, sigA: H.LEGACY_PNG } ] };
     await boot(page, { data: old });

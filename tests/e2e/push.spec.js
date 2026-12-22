@@ -81,7 +81,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
 
   // --- B opens the pairing link: stores A's subscription, learns the relay, is "b"
   await b.goto('/index.html' + pairA.slice(pairA.indexOf('#'))); await b.waitForFunction(() => window.MP);
-  await expect(b.locator('#toast')).toContainText('Paired with Stupid man');
+  await expect(b.locator('#toast')).toContainText('Paired with Aravi');
   let sb = await state(b);
   expect(sb.push.partnerSub.endpoint).toContain('fake-A'); expect(sb.push.relay.url).toBe(RELAY); expect(sb.me).toBe('b');
   expect(new URL(b.url()).hash).toBe('');
@@ -91,7 +91,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   expect(B.sent[0].headers['x-app-key']).toBe('test-app-key-123');
   expect(B.sent[0].body.subscription.endpoint).toContain('fake-A');
   expect(B.sent[0].body.url).toContain('#pair=');
-  await expect(b.locator('#pushState')).toContainText('Paired with Stupid man ✓');
+  await expect(b.locator('#pushState')).toContainText('Paired with Aravi ✓');
   await b.click('#st [data-close]');
   // A taps that notification
   await click(a, B.sent[0].body.url);
@@ -106,7 +106,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   await expect(a.locator('#stH')).toHaveText('Sent ♥');
   expect(A.sent).toHaveLength(1);
   const p1 = A.sent[0].body;
-  expect(p1.subscription.endpoint).toContain('fake-B'); expect(p1.title).toBe('💌 Stupid man sent you a promise to seal');
+  expect(p1.subscription.endpoint).toContain('fake-B'); expect(p1.title).toBe('💌 Aravi sent you a promise to seal');
   expect(p1.url).toContain('#letter='); expect(p1.tag).toMatch(/^p-/); expect(JSON.stringify(p1).length).toBeLessThan(3500);
   expect(await a.evaluate(() => window.__shared.length)).toBe(1); // just the earlier pairing share: the letter went by push, not the share sheet
   await shot(a, '20-sent-by-push', info);

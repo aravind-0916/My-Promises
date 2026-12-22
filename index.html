@@ -255,21 +255,15 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
 <form class="sheet" id="st" role="dialog" aria-modal="true" aria-labelledby="stTitle">
  <div class="grab"></div>
  <div class="shead"><button type="button" class="round hid" tabindex="-1">‹</button><h2 id="stTitle">Settings</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
- <div class="grid2"><div><label class="lab" for="na">My name</label><input class="field" id="na" maxlength="24" autocomplete="off"></div><div><label class="lab" for="nb">Your name</label><input class="field" id="nb" maxlength="24" autocomplete="off"></div></div>
- <div class="grid2"><div><label class="lab" for="sa">My seal</label><input class="field" id="sa" maxlength="8" autocomplete="off" style="color:#8fb0ff;font-weight:800;text-transform:uppercase"></div><div><label class="lab" for="sb">Your seal</label><input class="field" id="sb" maxlength="8" autocomplete="off" style="color:#ff8fb3;font-weight:800;text-transform:uppercase"></div></div>
  <label class="lab" for="since">Together since</label><input class="field" id="since" type="date">
  <span class="lab">Is this my phone or yours?</span><div class="opts" id="meSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
  <div class="row"><button type="submit" class="gold">Save</button></div>
  <div class="row" id="inviteRow"><button type="button" class="gold" id="inviteBtn">Send the invitation 💌</button></div>
- <span class="lab" style="margin-top:26px">Open a letter I sent you</span>
- <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
- <div id="stSlotStyle"></div>
  <div id="stSlotSplash"></div>
- <div id="stSlotDaily"></div>
  <div id="stSlotPush"></div>
  <span class="lab" style="margin-top:26px">Backup</span>
- <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
- <p class="hint" id="bkNote">Our promises live on this phone. I’d love you to keep a backup.</p>
+ <div class="row" style="margin-top:0"><button type="button" class="ghost" id="bkBtn">Save backup</button></div>
+ <p class="hint" id="bkNote">A copy of our promises, to keep somewhere safe.</p>
  <div id="stSlotData"></div>
 </form>
 
@@ -328,17 +322,17 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/splash.js?v=14" defer></script>
-<script src="sound.js?v=14" defer></script>
-<script src="js/motion.js?v=14" defer></script>
-<script src="js/store.js?v=14" defer></script>
-<script src="js/art.js?v=14" defer></script>
-<script src="envelope.js?v=14" defer></script>
-<script src="js/fx.js?v=14" defer></script>
-<script src="app.js?v=14" defer></script>
-<script src="js/sync.js?v=14" defer></script>
-<script src="js/ux.js?v=14" defer></script>
-<script src="js/features.js?v=14" defer></script>
-<script src="js/debug.js?v=14" defer></script>
+<script src="js/splash.js?v=15" defer></script>
+<script src="sound.js?v=15" defer></script>
+<script src="js/motion.js?v=15" defer></script>
+<script src="js/store.js?v=15" defer></script>
+<script src="js/art.js?v=15" defer></script>
+<script src="envelope.js?v=15" defer></script>
+<script src="js/fx.js?v=15" defer></script>
+<script src="app.js?v=15" defer></script>
+<script src="js/sync.js?v=15" defer></script>
+<script src="js/ux.js?v=15" defer></script>
+<script src="js/features.js?v=15" defer></script>
+<script src="js/debug.js?v=15" defer></script>
 </body>
 </html>

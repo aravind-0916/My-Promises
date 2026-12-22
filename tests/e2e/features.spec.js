@@ -248,18 +248,6 @@ test('memories stays light with 400 promises', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
 
-test('wax colour and monogram apply at once, limited to five letters', async ({ page }) => {
-  await openSettings(page);
-  await openSettings(page); // reopening must not duplicate the controls
-  await expect(page.locator('.ft-style')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Crimson wax' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Navy wax' }).click();
-  await expect(page.getByRole('button', { name: 'Navy wax' })).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#ftMono').fill('A♥JXYZQ');
-  await expect.poll(() => page.evaluate(() => MP.state.style)).toEqual({ wax: 'navy', mono: 'A♥JXY' });
-  expect(await page.evaluate(() => [__calls.save > 1, __calls.render > 1])).toEqual([true, true]);
-  expect(await page.locator('#ftMono').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
-});
 
 test('photo splash: choose, preview, remove', async ({ page }) => {
   await openSettings(page);
@@ -276,7 +264,7 @@ test('photo splash: choose, preview, remove', async ({ page }) => {
 /* App-level checks against the build contract. They skip (visibly) until index.html loads js/features.js. */
 test.describe('in the app', () => {
   const { boot, sealedPromise } = require('./helpers');
-  const data = { names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [sealedPromise('s1', 'to share dessert')] };
+  const data = { names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [sealedPromise('s1', 'to share dessert')] };
 
   test.beforeEach(async ({ page }) => {
     await boot(page, { data });
@@ -304,7 +292,7 @@ test.describe('in the app', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('memories and settings: timeline opens the envelope, wax and letters are saved', async ({ page }) => {
+  test('memories and settings: timeline opens the envelope, settings offer the book', async ({ page }) => {
     await page.getByRole('button', { name: 'Memories' }).click();
     await page.locator('#ftMem [data-mem="s1"]').click();
     await expect(page.locator('#stage')).toBeVisible();
@@ -312,9 +300,6 @@ test.describe('in the app', () => {
     await expect(page.locator('#ftMem')).toHaveClass(/open/);
     await page.keyboard.press('Escape');
     await page.locator('#setBtn').click();
-    await page.getByRole('button', { name: 'Emerald wax' }).click();
-    await page.locator('#ftMono').fill('AJ');
-    await expect.poll(() => page.evaluate(() => [MP.state.style.wax, MP.state.style.mono, MP.monogram()])).toEqual(['emerald', 'AJ', 'AJ']);
     await expect(page.locator('#ftBook')).toBeVisible();
     expect(page.errors).toEqual([]);
   });
