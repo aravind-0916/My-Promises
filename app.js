@@ -36,11 +36,13 @@ function migrate(s){
  if(typeof r.since!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.since))r.since='';
  for(const o2 of[r.names,r.seals])for(const k of['a','b'])o2[k]=String(o2[k]??'');
  r.list=s.list.filter(p=>p&&typeof p==='object'&&p.id).map(p=>{const q={kept:false,who:'both',note:'',...p},time=v=>Number.isFinite(+v)?+v:Date.parse(v)||0;
-  q.text=String(q.text??'');q.created=time(q.created);if(q.sealedAt!==undefined){q.sealedAt=time(q.sealedAt);if(!q.sealedAt)delete q.sealedAt}return q});
+  q.text=String(q.text??'');q.created=time(q.created);if(q.sealedAt!==undefined){q.sealedAt=time(q.sealedAt);if(!q.sealedAt)delete q.sealedAt}if(q.keptAt!==undefined){q.keptAt=time(q.keptAt);if(!q.keptAt)delete q.keptAt}return q});
  return r;
 }
 let firstRun=false,state=migrate(null);
 try{const raw=localStorage.getItem(KEY);firstRun=!raw;state=migrate(JSON.parse(raw||'null'))}catch(e){}
+/* her invitation (…/?for=jan): this phone is hers. Applied once, and never to a phone that already has a book or a partner. */
+try{if(/[?&]for=jan(&|$)/.test(location.search)&&!localStorage.getItem('mpInvited')&&!state.list.length&&!state.push.partnerSub){state.me='b';localStorage.setItem('mpInvited','1');localStorage.setItem(KEY,JSON.stringify(state))}}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Phone storage is full. Save a backup.')}};
 const other=k=>k==='a'?'b':'a';
 const sealName=k=>(state.seals?.[k]||(k==='a'?'ARAV':'JAN')).toUpperCase();
@@ -73,7 +75,7 @@ function markImg(p,k,alt){
 const fillMarks=(root,p,alts)=>root.querySelectorAll('[data-mk]').forEach(h=>{const k=h.dataset.mk;h.replaceWith(markImg(p,k,alts(k)))});
 
 /* stamping pad */
-const MSG={ink:'1 · Tap the ink pad with your thumb',print:'2 · Press your thumb on the paper',seal:'3 · Tap beside it to stamp your seal',done:'Sealed with love ♥'};
+const MSG={ink:'A little ink for your thumb, love ♥',print:'Now leave me your thumbprint here',seal:'And your seal, right beside it',done:'Sealed with love ♥'};
 function makePad(K){
  const k=K.toLowerCase(),canvas=$('c'+K),wrap=$('wrap'+K),inkBtn=$('ink'+K),x=canvas.getContext('2d');
  let items=[],phase='ink',dpr=Math.min(devicePixelRatio||1,2),busy=false,nextSeed=0,gen=0;
@@ -241,7 +243,7 @@ function go(n){
  [...$('dots').children].forEach((d,i)=>{d.classList.toggle('on',i===n-1);d.style.display=onlyMine&&i!==n-1?'none':''});
  $('edBack').style.visibility=n>1&&!fromLetter?'visible':'hidden';
  $('edTitle').textContent=n===1?(draft.isNew?'A new promise':'Edit promise'):`${n===2?N.a:N.b} seals`;
- $('edHint').textContent=n===1?'Next, you and I each press a thumbprint and stamp a seal.':n===2?'Ink your thumb, press the paper, then stamp.':'When both our seals are on, it goes into an envelope.';
+ $('edHint').textContent=n===1?'Then you and I each leave our mark ♥':n===2?'Leave a little of you on this one ♥':'Two seals, and it’s ours forever ♥';
  $('s3Send').textContent=`Send to ${N.b.split(' ').pop()} 💌`;
  $('s3Send').style.display=onlyMine?'none':'';
  $('s2Next').textContent=onlyMine?(hasMark(draft,'b')?'Seal forever ♥':'Seal & send 💌'):hasMark(draft,'b')?'Seal forever ♥':'Next ♥';
@@ -298,7 +300,7 @@ $('list').addEventListener('click',e=>{
 $('today').addEventListener('click',e=>{if(!e.target.closest('#waitBtn'))return;const me=state.me||'a',p=state.list.find(q=>!hasMark(q,me)&&hasMark(q,other(me)));if(p)openEditor(p)});
 let delId=null;
 function askTearUp(p){ // opens on top of the stage: the overlay manager stacks it above
- delId=p.id;$('dlText').textContent='“'+p.text+'”';$('dlHint').textContent='You get 5 seconds to undo.';show($('dl'));
+ delId=p.id;$('dlText').textContent='“'+p.text+'”';$('dlHint').textContent='I’ll give you 5 seconds to undo, in case you change your mind.';show($('dl'));
 }
 $('dlYes').onclick=()=>{if(!delId)return;const id=delId;delId=null;closeOverlay($('dl'));closeStage();tearUp(id)};
 /* tear-up is held for 5 s; it only becomes final (photo, queued sends) after that */
@@ -321,9 +323,10 @@ const unpack=o=>({p:{id:o.id,text:o.t,note:o.n,who:o.w,created:o.c,sealedAt:o.z|
 const base=()=>location.origin+location.pathname;
 const linkFor=p=>base()+'#letter='+b64u.enc(JSON.stringify(pack(p,state.me||'a')));
 async function shareLetter(p,why){
+ if(!sealed(p)){const q=state.list.find(x=>x.id===p.id);if(q){q.sent=true;save()}} // remembered so my own link opens as "waiting"
  const me=state.me||'a',to=state.names[other(me)],url=linkFor(p);
- const text=why==='sign'?`💌 ${state.names[me]} sent you a promise to seal`:`💌 A sealed promise for you, ${to}`;
- try{if(navigator.share){await navigator.share({title:'A promise for you 💌',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const text=why==='sign'?`💌 My Promises\nAn invitation for you, ${to}: I’ve made a promise, come seal it with me ♥`:`💌 My Promises\nA sealed promise for you, ${to}. Open it ♥`;
+ try{if(navigator.share){await navigator.share({title:'My Promises 💌',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copied. Paste it to '+to)}catch(e){prompt('Copy this link',url)}
 }
 
@@ -399,7 +402,8 @@ function makeEnv(p,state0,names){
 function extraSlot(){const d=document.createElement('div');d.className='sextra';$('sact').prepend(d);return d}
 function actions(btns){$('sact').innerHTML='';const duo=btns.length>2;let wrap=null;
  btns.forEach(([label,cls,fn],i)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;
-  if(duo&&i>0){if(!wrap){wrap=document.createElement('div');wrap.className='duo';$('sact').appendChild(wrap)}wrap.appendChild(b)}else $('sact').appendChild(b)})}
+  if(duo&&i>0){if(!wrap){wrap=document.createElement('div');wrap.className='duo';$('sact').appendChild(wrap)}wrap.appendChild(b)}else $('sact').appendChild(b)});
+ setTimeout(()=>{fitEnv();const s=$('stage');if(btns.length&&s.scrollHeight>s.clientHeight+4)s.scrollTo({top:s.scrollHeight,behavior:'smooth'})},400)}
 async function ceremony(p,opts={}){
  const tk=openStage('Sealing your promise','Both our seals are on. Into the envelope it goes.');
  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // let the stage paint before building the envelope: two short tasks, not one long one
@@ -415,7 +419,7 @@ async function ceremony(p,opts={}){
 }
 function viewSealed(p){
  const tk=openStage('A sealed promise',`${state.names.a} ♥ ${state.names.b}`);
- makeEnv(p,'closed');$('tapHint').textContent='TAP THE SEAL TO OPEN';
+ makeEnv(p,'closed');$('tapHint').textContent='MY HEART IS INSIDE ♥';
  let opened=false;
  const doOpen=async()=>{if(opened)return;opened=true;$('ehost').onclick=null;$('tapHint').textContent='';try{await env.open()}catch(e){}fitEnv();
   if(tk!==stageTok)return;
@@ -431,12 +435,12 @@ function receive(L){
  const from=N[L.from]||'Your love',to=N[other(L.from)]||'you';
  let missing=!hasMark(L.p,'a')?'a':!hasMark(L.p,'b')?'b':'';
  // never turn this phone into the sender: the side to seal is the recipient's
- if(missing&&(L.from==='a'||L.from==='b'))missing=hasMark(L.p,other(L.from))||(L.from===state.me&&paired())?'wait':other(L.from);
+ if(missing&&(L.from==='a'||L.from==='b'))missing=hasMark(L.p,other(L.from))||(L.from===state.me&&paired())||state.list.some(x=>x.id===L.p.id&&x.sent)?'wait':other(L.from);
  let merged=null;
  if(!missing||missing==='wait'){merged=mergeLetter(L);render()} // a finished letter is always kept: it is the returning half of a promise
  const tk=openStage(missing==='wait'?'Waiting for a seal':missing?`${to}, a promise awaits your seal`:'Sealed forever ♥',missing&&missing!=='wait'?`From ${from}, with love`:`${N.a} & ${N.b}`);
  if(!missing)toast('Saved to your promises ♥');
- makeEnv(merged||L.p,'closed',N);$('tapHint').textContent='TAP THE SEAL TO OPEN';
+ makeEnv(merged||L.p,'closed',N);$('tapHint').textContent='MY HEART IS INSIDE ♥';
  let opened=false;
  const doOpen=async()=>{if(opened)return;opened=true;$('ehost').onclick=null;$('tapHint').textContent='';try{await env.open()}catch(e){}fitEnv();
   if(tk!==stageTok)return;
@@ -461,8 +465,12 @@ $('letterGo').onclick=()=>{const v=$('letterIn').value;if(!LINK.test(v)){toast('
 let meSel='a';
 const drawMe=()=>{$('meSeg').innerHTML=[['a',state.names.a],['b',state.names.b]].map(([v,t])=>`<button type="button" data-me="${v}" aria-pressed="${meSel===v}">${esc(t)}</button>`).join('')};
 $('meSeg').onclick=e=>{const b=e.target.closest('button');if(b){meSel=b.dataset.me;drawMe()}};
-const openSettings=()=>{$('na').value=state.names.a;$('nb').value=state.names.b;$('sa').value=sealName('a');$('sb').value=sealName('b');$('since').value=state.since||'';meSel=state.me||'a';drawMe();show($('st'));emit('settings',{sheet:$('st')})};
-$('setBtn').onclick=openSettings;$('nA').onclick=openSettings;$('nB').onclick=openSettings;
+const openSettings=()=>{$('na').value=state.names.a;$('nb').value=state.names.b;$('sa').value=sealName('a');$('sb').value=sealName('b');$('since').value=state.since||'';meSel=state.me||'a';drawMe();$('inviteRow').hidden=meSel!=='a';$('inviteBtn').textContent=`Send ${state.names.b} the invitation 💌`;show($('st'));emit('settings',{sheet:$('st')})};
+$('setBtn').onclick=openSettings;
+$('inviteBtn').onclick=async()=>{const to=state.names.b,url=base()+'?for=jan',text=`💌 My Promises\nAn invitation, just for you, ${to} ♥`;
+ try{if(navigator.share){await navigator.share({title:'My Promises 💌',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text+'\n'+url);toast('Invitation copied. Paste it to '+to)}catch(e){prompt('Copy this link',url)}};
+$('nA').onclick=openSettings;$('nB').onclick=openSettings;
 $('st').addEventListener('submit',e=>{e.preventDefault();state.names={a:$('na').value.trim()||DEF.a,b:$('nb').value.trim()||DEF.b};state.seals={a:$('sa').value.trim().toUpperCase()||'ARAV',b:$('sb').value.trim().toUpperCase()||'JAN'};state.since=$('since').value||'';state.me=meSel;save();closeOverlay($('st'));render();prewarmEnv();emit('save-settings');toast('Saved ♥')});
 $('bkBtn').onclick=async()=>{
  const data=JSON.parse(JSON.stringify(state)),pending=[];delete data.trash;emit('backup',{data,pending});await Promise.all(pending).catch(()=>{});

@@ -250,7 +250,7 @@
     };
     const h = draggable(el, {
       openClass, distance: 0.22, maxDistance: 180, rubberMax: 36, canDismiss: opts.canDismiss,
-      isHandle: t => t.closest && t.closest('.stop,.stitle,[data-drag]'),
+      isHandle: t => t.closest && t.closest(el.scrollTop > 0 ? '.stop,[data-drag]' : '.stop,.stitle,[data-drag]'),
       start() { el.style.transition = 'none'; },
       apply(g) { Object.assign(el.style, look(Math.max(0, g.dy))); },
       back(g, v) {

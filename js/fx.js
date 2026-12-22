@@ -85,7 +85,7 @@
       const x = b.popped ? b.X : b.ox + (b.X - b.ox) * f, y = b.popped ? b.Y : b.oy + (b.Y - b.oy) * f, r = b.popped ? b.rot : b.orot + (b.rot - b.orot) * f;
       const c = Math.cos(r) * scale * D, s = Math.sin(r) * scale * D;
       bx.setTransform(c, s, -s, c, (x + b.size / 2) * D, (y + b.size * .75) * D);
-      bx.globalAlpha = alpha; bx.drawImage(balloonSprites[b.col], -b.size / 2, -b.size * .75, b.size, b.size * 1.5);
+      bx.globalAlpha = alpha * .7; bx.drawImage(balloonSprites[b.col], -b.size / 2, -b.size * .75, b.size, b.size * 1.5);
     }
     bx.globalAlpha = 1;
   }

@@ -127,7 +127,7 @@ test('promise book: cover plus one page per sealed promise, two taps (make, then
 test('promise book with nothing sealed only explains', async ({ page }) => {
   await openSettings(page);
   await page.locator('#ftBook').click();
-  await expect.poll(() => page.evaluate(() => __calls.toast.join())).toContain('Seal a promise first');
+  await expect.poll(() => page.evaluate(() => __calls.toast.join())).toContain('seal a promise first');
   await expect(page.locator('#ftBook')).toHaveText('Download all as a PDF promise book');
 });
 

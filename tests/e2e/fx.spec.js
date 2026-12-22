@@ -65,20 +65,21 @@ test('reduced motion: no balloons, no heart bursts, a still emoji for reactions'
 
 test('launch splash draws the ASCII heart, types the title, ends by itself and shows once per session', async ({ page }) => {
   await page.goto(SPLASH);
-  await expect(page.getByRole('button', { name: /Skip the intro/ })).toBeVisible();
+  await expect(page.locator('#splash')).toBeVisible();
   await expect.poll(() => inked(page, '#ascii')).toBeGreaterThan(500);
-  await expect(page.locator('#stitle')).toHaveText('My promises');
+  await expect(page.locator('#stitle')).toHaveText('For you, Amazing Jan');
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 6000 });
   await page.reload();
   await expect(page.locator('#splash')).toHaveCount(0, { timeout: 100 });
 });
 
-test('a tap skips the splash at once; letter links and reduced motion never show it', async ({ page, context }) => {
+test('the launch greeting plays through even when tapped; letter links and reduced motion never show it', async ({ page, context }) => {
   await page.goto(SPLASH);
-  const t = Date.now();
   await page.locator('#splash').click();
-  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 1000 });
-  expect(Date.now() - t).toBeLessThan(1500);
+  await page.waitForTimeout(800);
+  await expect(page.locator('#splash')).toHaveCount(1);
+  await expect(page.locator('#splash')).not.toContainText('skip');
+  await expect(page.locator('#splash')).toHaveCount(0, { timeout: 6000 });
   const p2 = await context.newPage();
   await p2.goto(SPLASH + '#letter=abc');
   await expect(p2.locator('#splash')).toHaveCount(0, { timeout: 100 });

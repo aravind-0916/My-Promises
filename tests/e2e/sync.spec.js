@@ -149,15 +149,15 @@ test('unpair needs two taps, leaves the relay record and clears the queue', asyn
   await expect.poll(() => r.leave).toEqual([{ couple: 'c'.repeat(32), who: 'a' }]);
 });
 
-test('daily and anniversary opt-in: saved, rounded to 5 minutes, posted to the relay', async ({ page }) => {
+test('daily opt-in: saved, rounded to 5 minutes, posted to the relay', async ({ page }) => {
   const r = await relay(page);
   await open(page, pairedData({ since: '2024-02-14' }));
   await settings(page);
   await page.locator('#dailyOn').check();
   await page.locator('#dailyTime').fill('07:43'); await page.locator('#dailyTime').dispatchEvent('change');
-  await page.locator('#annivOn').check();
-  await expect.poll(async () => (await state(page)).daily).toEqual({ on: true, time: '07:45', anniv: true });
-  await expect.poll(() => r.couple.at(-1)?.prefs).toEqual({ daily: true, time: '07:45', anniv: true, since: '2024-02-14' });
+  await expect(page.locator('#annivOn')).toHaveCount(0);
+  await expect.poll(async () => (await state(page)).daily).toEqual({ on: true, time: '07:45', anniv: false });
+  await expect.poll(() => r.couple.at(-1)?.prefs).toEqual({ daily: true, time: '07:45', anniv: false, since: '2024-02-14' });
   await expect(page.locator('#dailyNote')).toContainText('Scheduled');
 });
 

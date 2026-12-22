@@ -113,7 +113,7 @@ test('seal is a labelled keyboard button; reduced motion is instant; destroy mid
 test('SFX: same names, every effect pre-renders and accepts a delay, mute persists', async ({ page }) => {
   await page.mouse.click(5, 5); // gesture: creates and unlocks the AudioContext
   const r = await page.evaluate(async () => {
-    const names = ['pop', 'tap', 'ink', 'press', 'stamp', 'wax', 'crack', 'flap', 'chime', 'kept', 'heart'];
+    const names = ['pop', 'tap', 'ink', 'press', 'stamp', 'wax', 'crack', 'flap', 'chime', 'kept', 'heart', 'melody'];
     await SFX.ready();
     names.forEach((n) => { SFX[n](); SFX[n](0.29); });
     SFX.setMuted(true); const muted = SFX.muted, stored = localStorage.getItem('mpMuted'); SFX.setMuted(false);

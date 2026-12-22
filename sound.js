@@ -122,7 +122,7 @@
     },
 
     tap: function (t) {
-      tone({ t: t, f0: 1400, f1: 700, peak: 0.12, atk: 0.002, dec: 0.035, glide: 0.03 });
+      tone({ t: t, f0: 1400, f1: 700, peak: 0.22, atk: 0.002, dec: 0.035, glide: 0.03 });
       hiss({ t: t, ftype: 'highpass', f0: 3500, peak: 0.03, dec: 0.015 });
     },
 
@@ -179,7 +179,7 @@
       // C major pentatonic, ascending: C6 D6 E6 G6 A6 C7
       var notes = [1046.5, 1174.7, 1318.5, 1568.0, 1760.0, 2093.0];
       for (var i = 0; i < notes.length; i++) {
-        var st = t + i * 0.085, dec = 0.9 - i * 0.06, pk = 0.11 - i * 0.008;
+        var st = t + i * 0.085, dec = 0.9 - i * 0.06, pk = 0.17 - i * 0.012;
         tone({ t: st, f0: notes[i], peak: pk, atk: 0.008, dec: dec });
         tone({ t: st, type: 'triangle', f0: notes[i] * 2.01, peak: pk * 0.25, atk: 0.004, dec: dec * 0.4 });
       }
@@ -189,19 +189,32 @@
     kept: function (t) {
       var n = [[1318.5, 0], [1975.5, 0.11]]; // E6 -> B6
       for (var i = 0; i < n.length; i++) {
-        tone({ t: t + n[i][1], f0: n[i][0], peak: 0.18, atk: 0.005, dec: 0.28 });
+        tone({ t: t + n[i][1], f0: n[i][0], peak: 0.26, atk: 0.005, dec: 0.28 });
         tone({ t: t + n[i][1], type: 'triangle', f0: n[i][0] * 3, peak: 0.03, atk: 0.003, dec: 0.08 });
       }
     },
 
+    // the greeting: a short music-box tune over a soft chord
+    melody: function (t) {
+      var tune = [[659.25, 0], [783.99, 0.3], [1046.5, 0.6], [987.77, 1.05], [783.99, 1.35], [880, 1.65], [783.99, 2.1]];
+      for (var i = 0; i < tune.length; i++) {
+        var st = t + tune[i][1], dec = i === tune.length - 1 ? 1.2 : 0.6;
+        tone({ t: st, f0: tune[i][0], peak: 0.45, atk: 0.008, dec: dec });
+        tone({ t: st, f0: tune[i][0] * 2, peak: 0.08, atk: 0.004, dec: dec * 0.45 });
+      }
+      [[261.63, 0], [329.63, 0], [392, 0], [261.63, 1.65], [349.23, 1.65]].forEach(function (n) {
+        tone({ t: t + n[1], type: 'triangle', f0: n[0], peak: 0.09, atk: 0.09, dec: 1.5 });
+      });
+    },
+
     heart: function (t) {
-      tone({ t: t, f0: 380, f1: 900, glide: 0.07, peak: 0.2, atk: 0.006, dec: 0.11 });
+      tone({ t: t, f0: 380, f1: 900, glide: 0.07, peak: 0.3, atk: 0.006, dec: 0.11 });
       tone({ t: t, type: 'triangle', f0: 760, f1: 1800, glide: 0.07, peak: 0.04, atk: 0.006, dec: 0.06 });
     }
   };
 
   // seconds each effect lasts (length of its pre-rendered buffer)
-  var LEN = { pop: 0.16, tap: 0.08, ink: 0.22, press: 0.32, stamp: 0.42, wax: 0.68, crack: 0.18, flap: 0.46, chime: 1.45, kept: 0.45, heart: 0.16 };
+  var LEN = { pop: 0.16, tap: 0.08, ink: 0.22, press: 0.32, stamp: 0.42, wax: 0.68, crack: 0.18, flap: 0.46, melody: 3.4, chime: 1.45, kept: 0.45, heart: 0.16 };
 
   function render(name) {
     return new Promise(function (res) {
@@ -222,7 +235,7 @@
   function prerender() {
     if (readyP) return readyP;
     if (!OAC) return (readyP = Promise.resolve());
-    readyP = ['pop', 'stamp', 'chime', 'ink', 'press', 'wax', 'crack', 'flap', 'tap', 'kept', 'heart'].reduce(function (chain, name) {
+    readyP = ['melody', 'pop', 'stamp', 'chime', 'ink', 'press', 'wax', 'crack', 'flap', 'tap', 'kept', 'heart'].reduce(function (chain, name) {
       return chain.then(function () { return new Promise(function (r) { setTimeout(r, 0); }); }).then(function () { return render(name); });
     }, Promise.resolve());
     return readyP;
@@ -278,11 +291,20 @@
 
   window.SFX = SFX;
 
+  // The greeting plays with the launch splash where the browser allows it, otherwise on the first touch (iOS).
+  var greet = false;
+  function playGreeting() { if (greet && ctx && ctx.state === 'running') { greet = false; SFX.melody(); } }
+  try {
+    greet = !!(window.Splash && window.Splash.active);
+    if (greet) prerender().then(function () { if (init()) setTimeout(playGreeting, 120); });
+  } catch (e) {}
+
   // Self-install one-time unlock on first user gesture.
   try {
     var opts = { capture: true, passive: true };
     var once = function () {
       unlock();
+      if (greet && ctx) { greet = false; SFX.melody(); } // scheduled now, heard as soon as resume() lands
       if (ctx && ctx.state === 'running') {
         ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(function (t) { document.removeEventListener(t, once, opts); });
       }

@@ -59,56 +59,21 @@ html.lock .mo-update{display:none}
   function showOnboarding() {
     if (onb && onb.classList.contains('open')) return;
     if (onb) onb.remove(); // closed by the back gesture or Escape
-    const N = names();
-    const canNotify = !!(window.Sync && Sync.enable && (!Sync.supported || Sync.supported()));
     const el = onb = document.createElement('div');
     el.id = 'onb'; el.className = 'onb'; el.tabIndex = -1;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Welcome to My promises');
     el.innerHTML = `
-<div class="onb-top"><button type="button" class="onb-skip" aria-label="Skip the introduction">Skip</button></div>
 <div class="onb-track">
- <section class="onb-card" role="group" aria-label="1 of 3"><div class="onb-art" aria-hidden="true">💌</div><h2>Our promise book</h2><p>I made this little book for you and me. Let’s write down the promises we make to each other and keep them somewhere lovely.</p><p>Everything stays on our phones.</p></section>
- <section class="onb-card" role="group" aria-label="2 of 3"><div class="onb-art" aria-hidden="true">🔏</div><h2>How we seal one</h2><ol><li>We write the promise.</li><li>You and I each press a thumbprint and stamp a seal.</li><li>It goes into an envelope, sealed for good.</li></ol><p>Not together right now? We send it as a link and the other one of us adds their seal.</p></section>
- <section class="onb-card" role="group" aria-label="3 of 3"><div class="onb-art" aria-hidden="true">📱</div><h2>Is this my phone or&nbsp;yours?</h2>
-  <div class="onb-me">${['a', 'b'].map(k => `<button type="button" data-me="${k}" aria-pressed="${((MP.state && MP.state.me) || 'a') === k}">${esc(N[k])}</button>`).join('')}</div>
-  ${canNotify ? '<p>Turn on notifications so you know when I send you a promise.</p><button type="button" class="ghost onb-notify">Enable notifications</button>'
-    : '<p>To hear from me, add this app to your Home Screen (Share, then Add to Home Screen) and turn notifications on in Settings.</p>'}
- </section>
+ <section class="onb-card"><div class="onb-art" aria-hidden="true">💌</div><h2>Our promise book</h2><p>I made this little book for you and me. Let’s write down the promises we make to each other and keep them somewhere lovely.</p><p>Everything stays on our phones.</p></section>
 </div>
-<div class="onb-foot"><div class="onb-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div><button type="button" class="gold onb-next">Next</button></div>`;
+<div class="onb-foot"><button type="button" class="gold onb-next">Start our book ♥</button></div>`;
     document.body.appendChild(el);
-    const track = el.querySelector('.onb-track'), cards = [...el.querySelectorAll('.onb-card')], dots = [...el.querySelectorAll('.onb-dots i')], next = el.querySelector('.onb-next');
-    let cur = -1, raf = 0;
-    const update = () => {
-      raf = 0;
-      const i = Math.max(0, Math.min(2, Math.round(track.scrollLeft / (track.clientWidth || 1))));
-      if (i === cur) return;
-      cur = i;
-      dots.forEach((d, j) => d.classList.toggle('on', j === i));
-      cards.forEach((c, j) => { c.inert = j !== i; c.setAttribute('aria-hidden', j === i ? 'false' : 'true'); });
-      next.textContent = i === 2 ? 'Start our book ♥' : 'Next';
-    };
-    track.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-    const close = () => {
+    el.querySelector('.onb-next').onclick = () => {
       if (MP.closeOverlay) MP.closeOverlay(el);
       el.remove(); onb = null;
     };
-    el.querySelector('.onb-skip').onclick = close;
-    next.onclick = () => {
-      update();
-      if (cur >= 2) return close();
-      track.scrollTo({ left: (cur + 1) * track.clientWidth, behavior: reduced() ? 'auto' : 'smooth' });
-    };
-    el.querySelector('.onb-me').onclick = e => {
-      const b = e.target.closest('[data-me]'); if (!b) return;
-      MP.state.me = b.dataset.me; MP.save && MP.save(); MP.render && MP.render();
-      el.querySelectorAll('[data-me]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    };
-    const nb = el.querySelector('.onb-notify');
-    if (nb) nb.onclick = () => { try { Promise.resolve(Sync.enable()).catch(() => {}); } catch (e) {} }; // stays inside the tap: iOS needs the gesture
     store.set('mpOnboarded', '1');
     if (MP.openOverlay) MP.openOverlay(el); else el.classList.add('open');
-    update();
     el.focus({ preventScroll: true });
   }
   function maybeOnboard() {

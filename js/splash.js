@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   if (window.Splash) return;
-  const KEY = 'mpSplashArt', NAME = 'My promises', RAMP = ' .:-=+*#%@', BANDS = 8;
+  const KEY = 'mpSplashArt', RAMP = ' .:-=+*#%@', BANDS = 8;
   const STOPS = [[0, [247, 228, 194]], [.6, [231, 169, 154]], [1, [192, 96, 110]]];
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -10,8 +10,10 @@
   style.textContent = `#splash,.mp-splash{position:fixed;inset:0;z-index:100;background:#0b0709;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;cursor:pointer;overflow:hidden;transition:opacity .2s ease;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #splash.out,.mp-splash.out{opacity:0;pointer-events:none}
 #splash canvas,.mp-splash canvas{display:block;max-width:100%;margin:0;background:none}
-.mps-title{font-family:var(--serif,Georgia,serif);font-style:italic;font-size:38px;line-height:1.2;color:var(--champ,#f5e3c3);min-height:46px;margin:0}
-.mps-skip{position:absolute;left:0;right:0;text-align:center;bottom:calc(26px + env(safe-area-inset-bottom));font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a88c84}`;
+.mps-heart{animation:mpsIn 1.1s cubic-bezier(.2,.9,.25,1.12) both}
+@keyframes mpsIn{from{transform:translate3d(100vw,0,0) rotate(14deg)}}
+.mps-title{font-family:var(--serif,Georgia,serif);font-style:italic;font-size:34px;line-height:1.2;text-align:center;padding:0 20px;white-space:pre-line;color:var(--champ,#f5e3c3);min-height:46px;margin:0}
+`;
   document.head.appendChild(style);
 
   const colorAt = t => {
@@ -63,8 +65,16 @@
     });
   }
 
+  /* her name, for the greeting */
+  function greeting() {
+    try { const n = JSON.parse(localStorage.getItem('ourPromises.v1')).names.b; if (n) return 'For you,\n' + String(n).slice(0, 24); } catch (e) {}
+    return 'For you,\nAmazing Jan';
+  }
+
   /* ---------- player ---------- */
-  function play(root, canvas, title, art, onEnd) {
+  function play(root, canvas, title, art, onEnd, skippable) {
+    const NAME = greeting();
+    canvas.classList.add('mps-heart');
     const lum = art && decode(art), still = reduced();
     const wmax = Math.min(innerWidth, 520), dpr = Math.min(window.devicePixelRatio || 1, 2);
     let cols, rows, cw, ch;
@@ -78,7 +88,7 @@
     for (let b = 0; b < BANDS; b++) { a.fillStyle = colorAt((b + .5) / BANDS); for (let i = 1; i < RAMP.length; i++) a.fillText(RAMP[i], i * gw + gw / 2, b * gh + gh / 2); }
     const x = canvas.getContext('2d');
     const seed = new Float32Array(cols * rows); for (let i = 0; i < seed.length; i++) seed[i] = Math.random();
-    const DUR = lum ? 2800 : 2200;
+    const DUR = 3600; // as long as the greeting melody
     let done = false, raf = 0, last = -1e9, t0 = 0, timer = 0;
     const put = (c, r, i) => { if (i > 0) x.drawImage(atlas, i * gw, (r * BANDS / rows | 0) * gh, gw, gh, Math.round(c * cw * dpr), Math.round(r * ch * dpr), gw, gh); };
     function render(t) {
@@ -119,8 +129,10 @@
       }
       if (now - t0 > DUR) end(); else raf = requestAnimationFrame(frame);
     }
-    root.addEventListener('click', end);
-    root.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
+    if (skippable) { // the preview in Settings closes on a tap; the launch greeting always plays through
+      root.addEventListener('click', end);
+      root.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } });
+    }
     if (still) { render(99); title.textContent = NAME; timer = setTimeout(end, 2500); }
     else { raf = requestAnimationFrame(frame); timer = setTimeout(end, DUR + 1500); } // never outlives a stalled rAF
     return end;
@@ -128,13 +140,13 @@
 
   function preview(art) {
     return new Promise(res => {
-      const root = document.createElement('div'), canvas = document.createElement('canvas'), title = document.createElement('p'), skip = document.createElement('span');
+      const root = document.createElement('div'), canvas = document.createElement('canvas'), title = document.createElement('p');
       root.className = 'mp-splash'; root.tabIndex = 0; root.setAttribute('role', 'button'); root.setAttribute('aria-label', 'Splash preview. Close');
-      canvas.setAttribute('aria-hidden', 'true'); title.className = 'mps-title'; skip.className = 'mps-skip'; skip.textContent = 'Tap to close';
-      root.append(canvas, title, skip); document.body.appendChild(root);
+      canvas.setAttribute('aria-hidden', 'true'); title.className = 'mps-title';
+      root.append(canvas, title); document.body.appendChild(root);
       const before = document.activeElement;
       root.focus({ preventScroll: true });
-      play(root, canvas, title, art === undefined ? load() : art, () => { try { before && before.focus({ preventScroll: true }); } catch (e) {} res(); });
+      play(root, canvas, title, art === undefined ? load() : art, () => { try { before && before.focus({ preventScroll: true }); } catch (e) {} res(); }, true);
     });
   }
 
@@ -153,8 +165,7 @@
     canvas.setAttribute('aria-hidden', 'true');
     let title = sp.querySelector('#stitle'); if (!title) { title = document.createElement('p'); title.id = 'stitle'; sp.appendChild(title); }
     title.classList.add('mps-title');
-    const skip = sp.querySelector('#sskip'); if (skip) skip.classList.add('mps-skip');
-    sp.removeAttribute('aria-hidden'); sp.setAttribute('role', 'button'); sp.setAttribute('aria-label', 'My promises. Skip the intro'); sp.tabIndex = 0;
+    sp.removeAttribute('aria-hidden'); sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', greeting());
     active = true;
     play(sp, canvas, title, load(), () => { active = false; });
   } catch (e) { active = false; sp.remove(); }

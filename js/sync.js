@@ -1,5 +1,5 @@
 /* sync.js (window.Sync): the whole Web Push client. Subscribe / re-subscribe, pairing, retry queue,
- * delivery receipts, reactions, and the daily + anniversary reminder settings.
+ * delivery receipts, reactions, and the daily reminder setting.
  * Talks to the app only through window.MP (see ARCHITECTURE.md). The relay is worker/worker.js. */
 (function () {
   'use strict';
@@ -111,7 +111,7 @@
   async function syncCouple(partnerDead) {
     if (!hasRelay() || !S().couple || !P().mySub) return false;
     const d = daily();
-    const r = await api('/couple', { couple: S().couple, who: me(), subscription: P().mySub, prefs: { daily: !!d.on, time: d.time, anniv: !!d.anniv, since: S().since || '' } });
+    const r = await api('/couple', { couple: S().couple, who: me(), subscription: P().mySub, prefs: { daily: !!d.on, time: d.time, anniv: false, since: S().since || '' } });
     relayOld = r.status === 404 || r.status === 501;
     coupleState = r.ok ? 'ok' : relayOld ? '' : 'error';
     if (r.ok && validSub(r.j.partner)) adoptFromRelay(r.j.partner, partnerDead);
@@ -138,7 +138,7 @@
     P().mySub = json; save();
   }
   async function enable() {
-    if (!supported() || (!standalone() && !P().mySub)) { drawStatus(); toast('Open the Home Screen app first'); return false; }
+    if (!supported() || (!standalone() && !P().mySub)) { drawStatus(); toast('Open me from your Home Screen first ♥'); return false; }
     try {
       const perm = await Notification.requestPermission(); // first await: iOS needs the tap
       if (perm !== 'granted') { drawStatus(); toast('Notifications were not allowed'); return false; }
@@ -147,7 +147,7 @@
       setMySub(sub); toast('Notifications on ♥');
     } catch (e) { toast('Could not turn on notifications'); drawStatus(); return false; }
     drawStatus();
-    if (daily().on || daily().anniv || P().partnerSub) ensureCouple();
+    if (daily().on || P().partnerSub) ensureCouple();
     await announce(); await syncCouple(); flush();
     return true;
   }
@@ -212,7 +212,7 @@
     save(); MP().render(); drawStatus();
     if (!silent) toast(same && !rotated ? `Already paired with ${nameOf(o.w)} ✓` : `Paired with ${nameOf(o.w)} ✓`);
     if (p.mySub && !p.announced) { replied.set(o.s.endpoint, Date.now()); announce(); }
-    else if (!p.mySub && !silent) setTimeout(() => toast('Now enable notifications in Settings'), 2500);
+    else if (!p.mySub && !silent) setTimeout(() => toast('Now let me reach you: notifications, in Settings ♥'), 2500);
     syncCouple(); flush();
     return true;
   }
@@ -224,13 +224,13 @@
     S().couple = ''; S().outbox = [];
     save(); drawStatus(); MP().render();
     const done = leaveCouple(couple, who);
-    if (p.mySub && (daily().on || daily().anniv)) { ensureCouple(); done.then(syncCouple); }
+    if (p.mySub && daily().on) { ensureCouple(); done.then(syncCouple); }
     return done;
   }
 
   async function shareMine() {
     const url = pairLink();
-    if (!url) { toast('Turn on notifications first'); return; }
+    if (!url) { toast('Let me send you notifications first ♥'); return; }
     try { if (navigator.share) { await navigator.share({ title: 'Pair with me 💞', text: `💞 ${nameOf(me())} wants to pair notifications`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); toast('Pairing link copied. Paste it in our chat'); } catch (e) { prompt('Copy this link', url); }
   }
@@ -357,12 +357,12 @@
     if (!el || !MP()) return;
     const p = P(), partner = esc(nameOf(other(me())));
     let t;
-    if (!supported() || !(standalone() || p.mySub)) t = /iPhone|iPad/.test(navigator.userAgent) && !standalone() ? 'Add this app to your Home Screen first (Share ▸ Add to Home Screen), then open it from there to turn on notifications.' : 'Notifications are not supported here. They need the Home Screen app on iOS 16.4 or newer.';
+    if (!supported() || !(standalone() || p.mySub)) t = /iPhone|iPad/.test(navigator.userAgent) && !standalone() ? 'Put me on your Home Screen first (Share ▸ Add to Home Screen), love, then I can send you notes.' : 'Notifications are not supported here. They need the Home Screen app on iOS 16.4 or newer.';
     else if (Notification.permission === 'denied') t = 'Notifications are blocked. Allow them in iPhone Settings ▸ Notifications ▸ My promises.';
     else if (!p.mySub) t = 'Notifications are off on this phone.';
     else t = 'Notifications are on ✓ ';
     if (p.partnerSub && p.partnerGone) t += `<br><b>${partner}'s phone stopped receiving.</b> Tap Re-pair and send the link again.`;
-    else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Not paired yet: tap “Pair our phones” and send the link to the other phone.';
+    else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Our phones aren’t paired yet ♥';
     if (!hasRelay()) t += ' <br>Relay not set up: paste the relay code below.';
     el.innerHTML = t;
     if ($('pushOn')) $('pushOn').disabled = !supported();
@@ -383,29 +383,27 @@
     slot.innerHTML = `<span class="lab sy-h">Reminders</span>
 <label class="sy-opt"><input type="checkbox" id="dailyOn"><span>“Today's promise ♥” every day</span></label>
 <label class="sy-opt"><span>Time (India, IST)</span><input type="time" class="field" id="dailyTime" step="300"></label>
-<label class="sy-opt"><input type="checkbox" id="annivOn"><span>Anniversary reminder on our “Together since” date</span></label>
 <p class="hint" id="dailyNote" role="status"></p>`;
     const change = () => {
       const d = daily();
-      d.on = $('dailyOn').checked; d.anniv = $('annivOn').checked; d.time = round5($('dailyTime').value);
+      d.on = $('dailyOn').checked; d.anniv = false; d.time = round5($('dailyTime').value);
       $('dailyTime').value = d.time;
       save();
-      if ((d.on || d.anniv) && P().mySub && hasRelay()) ensureCouple();
+      if (d.on && P().mySub && hasRelay()) ensureCouple();
       drawDaily(); syncCouple();
     };
-    for (const id of ['dailyOn', 'dailyTime', 'annivOn']) $(id).addEventListener('change', change);
+    for (const id of ['dailyOn', 'dailyTime']) $(id).addEventListener('change', change);
   }
   function drawDaily() {
     if (!$('dailyOn') || !MP()) return;
-    const d = daily(), on = d.on || d.anniv;
-    $('dailyOn').checked = !!d.on; $('annivOn').checked = !!d.anniv;
+    const d = daily(), on = d.on;
+    $('dailyOn').checked = !!d.on;
     if (document.activeElement !== $('dailyTime')) $('dailyTime').value = d.time;
     let n = '';
     if (on && !P().mySub) n = 'Turn on notifications above to receive reminders.';
     else if (on && !hasRelay()) n = 'Paste the relay key above to schedule reminders.';
     else if (on && relayOld) n = 'Your relay is an older version. Update the Cloudflare Worker (see worker/README.md) to get reminders.';
     else if (on && coupleState === 'error') n = 'Could not reach the relay. It will try again next time.';
-    else if (d.anniv && !S().since) n = 'Set “Together since” for the anniversary reminder.';
     else if (on && coupleState === 'ok') n = 'Scheduled ✓';
     $('dailyNote').textContent = n;
   }

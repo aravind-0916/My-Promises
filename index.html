@@ -10,8 +10,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="My promises">
 <meta name="theme-color" content="#0f0b0d">
-<meta property="og:title" content="A sealed promise for you 💌">
-<meta property="og:description" content="Tap to open the envelope.">
+<meta property="og:title" content="My Promises 💌">
+<meta property="og:description" content="An invitation, just for you. Tap to open ♥">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="My Promises">
+<meta property="og:url" content="https://aravind-0916.github.io/My-Promises/">
+<meta property="og:image" content="https://aravind-0916.github.io/My-Promises/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
@@ -85,11 +92,10 @@ textarea.field{font-size:28px!important}
 @keyframes splashBail{to{opacity:0;visibility:hidden}}
 #ascii{display:block;max-width:92vw}
 #stitle{font-family:var(--serif);font-style:italic;font-size:calc(38px*var(--ts,1));color:var(--champ);min-height:46px;margin:0}
-#sskip{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));font-size:calc(12px*var(--ts,1));letter-spacing:.12em;text-transform:uppercase;color:#a98f87}
 main{pointer-events:none}
 main button,main .stat,main .reminder,main .item,main .banner,main input{pointer-events:auto}
 </style>
-<div id="splash" aria-hidden="true"><canvas id="ascii"></canvas><p id="stitle"></p><span id="sskip">Tap to skip</span></div>
+<div id="splash" aria-hidden="true"><canvas id="ascii"></canvas><p id="stitle"></p></div>
 <script>
 try{if(sessionStorage.getItem('mpSplash')==='1'||location.hash.startsWith('#letter=')||matchMedia('(prefers-reduced-motion: reduce)').matches){sessionStorage.setItem('mpSplash','1');document.getElementById('splash').remove()}}catch(e){}
 </script>
@@ -254,6 +260,7 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
  <label class="lab" for="since">Together since</label><input class="field" id="since" type="date">
  <span class="lab">Is this my phone or yours?</span><div class="opts" id="meSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
  <div class="row"><button type="submit" class="gold">Save</button></div>
+ <div class="row" id="inviteRow"><button type="button" class="gold" id="inviteBtn">Send the invitation 💌</button></div>
  <span class="lab" style="margin-top:26px">Open a letter I sent you</span>
  <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
  <div id="stSlotStyle"></div>
@@ -262,15 +269,15 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
  <div id="stSlotPush"></div>
  <span class="lab" style="margin-top:26px">Backup</span>
  <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
- <p class="hint" id="bkNote">Our promises live on this phone. Keep a backup in iCloud Drive.</p>
+ <p class="hint" id="bkNote">Our promises live on this phone. I’d love you to keep a backup.</p>
  <div id="stSlotData"></div>
 </form>
 
 <div class="sheet" id="dl" role="alertdialog" aria-modal="true" aria-labelledby="dlTitle">
  <div class="grab"></div>
- <h2 id="dlTitle" style="font-size:calc(26px*var(--ts,1));text-align:center;color:var(--champ)">Tear up this promise?</h2>
+ <h2 id="dlTitle" style="font-size:calc(26px*var(--ts,1));text-align:center;color:var(--champ)">Tear up our promise, love?</h2>
  <p class="quote" id="dlText" style="margin-top:10px"></p>
- <p class="hint" id="dlHint">You get 5 seconds to undo.</p>
+ <p class="hint" id="dlHint">I’ll give you 5 seconds to undo, in case you change your mind.</p>
  <div class="row"><button type="button" class="ghost" data-close>Keep it</button><button type="button" class="gold" id="dlYes" style="background:linear-gradient(135deg,#ff8fa8,#d6245e);color:#fff">Tear it up</button></div>
 </div>
 
@@ -321,17 +328,17 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/splash.js?v=13" defer></script>
-<script src="sound.js?v=13" defer></script>
-<script src="js/motion.js?v=13" defer></script>
-<script src="js/store.js?v=13" defer></script>
-<script src="js/art.js?v=13" defer></script>
-<script src="envelope.js?v=13" defer></script>
-<script src="js/fx.js?v=13" defer></script>
-<script src="app.js?v=13" defer></script>
-<script src="js/sync.js?v=13" defer></script>
-<script src="js/ux.js?v=13" defer></script>
-<script src="js/features.js?v=13" defer></script>
-<script src="js/debug.js?v=13" defer></script>
+<script src="js/splash.js?v=14" defer></script>
+<script src="sound.js?v=14" defer></script>
+<script src="js/motion.js?v=14" defer></script>
+<script src="js/store.js?v=14" defer></script>
+<script src="js/art.js?v=14" defer></script>
+<script src="envelope.js?v=14" defer></script>
+<script src="js/fx.js?v=14" defer></script>
+<script src="app.js?v=14" defer></script>
+<script src="js/sync.js?v=14" defer></script>
+<script src="js/ux.js?v=14" defer></script>
+<script src="js/features.js?v=14" defer></script>
+<script src="js/debug.js?v=14" defer></script>
 </body>
 </html>

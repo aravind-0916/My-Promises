@@ -221,23 +221,13 @@ test.describe('long-press menu', () => {
 });
 
 test.describe('onboarding', () => {
-  test('first launch: swipe three cards, pick the owner, enable, finish, never again', async ({ page }) => {
+  test('first launch: one welcome card, no questions, never again', async ({ page }) => {
     await open(page, '?first');
     await expect(page.locator('#onb')).toBeVisible();
     expect(await stack(page)).toEqual(['onb']);
-    await page.waitForTimeout(250);
-    if (isChromium(page)) { // a real horizontal swipe scrolls the carousel
-      await swipe(page, page.viewportSize().width - 60, 200, 0, { dx: -(page.viewportSize().width - 100), ms: 160, steps: 8 });
-      await expect(page.locator('.onb-card').nth(1)).toHaveAttribute('aria-hidden', 'false');
-    } else await page.click('.onb-next');
-    await expect(page.locator('.onb-dots i').nth(1)).toHaveClass('on');
-    await page.click('.onb-next');
-    await expect(page.locator('.onb-card').nth(2)).toHaveAttribute('aria-hidden', 'false');
-    await page.click('[data-me="b"]');
-    expect(await page.evaluate(() => MP.state.me)).toBe('b');
-    await page.click('.onb-notify');
-    expect(await log(page)).toContain('enable');
-    await expect(page.locator('.onb-next')).toHaveText('Start our book ♥');
+    await expect(page.locator('.onb-card')).toHaveCount(1);
+    await expect(page.locator('#onb [data-me]')).toHaveCount(0);
+    await expect(page.locator('#onb')).not.toContainText('How we seal');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.click('.onb-next');
     await expect(page.locator('#onb')).toHaveCount(0);
@@ -249,12 +239,12 @@ test.describe('onboarding', () => {
     expect(page.errors).toEqual([]);
   });
 
-  test('skip closes it; not shown when there was saved data', async ({ page }) => {
+  test('closing it is remembered; not shown when there was saved data', async ({ page }) => {
     await open(page);
     await page.evaluate(() => emit('ready'));
     await expect(page.locator('#onb')).toHaveCount(0);
     await open(page, '?first');
-    await page.click('.onb-skip');
+    await page.click('.onb-next');
     await expect(page.locator('#onb')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('mpOnboarded'))).toBe('1');
   });
@@ -365,10 +355,10 @@ test.describe('in the app', () => {
   const H = require('./helpers');
   const seeded = () => ({ names: { a: 'Stupid man', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [H.sealedPromise('s1', 'to always share the last bite')] });
 
-  test('first launch shows onboarding once; skipping leaves a clean home', async ({ page }) => {
+  test('first launch shows onboarding once; closing it leaves a clean home', async ({ page }) => {
     await H.boot(page, { onboarding: true });
     await expect(page.locator('#onb')).toBeVisible();
-    await page.click('.onb-skip');
+    await page.click('.onb-next');
     await H.expectClean(page);
     await page.reload();
     await page.waitForFunction(() => window.UX);

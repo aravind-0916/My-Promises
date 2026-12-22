@@ -428,7 +428,7 @@
       h('span', { class: 'lab', text: 'A photo (optional)' }), preview, input,
       h('div', { class: 'ft-stack' }, pick, remove),
       h('div', { class: 'row' }, skip, save),
-      h('p', { class: 'hint', text: 'Stays on this phone and in your backups. Never sent in a link.' }));
+      h('p', { class: 'hint', text: 'Just for us. It stays on this phone.' }));
     const showPhoto = () => {
       preview.hidden = !draft.photo;
       if (draft.photo) preview.src = draft.photo; else preview.removeAttribute('src');
@@ -739,8 +739,8 @@
     bookState.busy = true; bookState.progress = ''; drawBookButton();
     try {
       bookState.result = await book((i, n) => { bookState.progress = 'Making page ' + i + ' of ' + n + '\u2026'; drawBookButton(); });
-      if (!bookState.result) toast('Seal a promise first, then make your book');
-      else toast('Your book is ready. Tap again to save it');
+      if (!bookState.result) toast('Let’s seal a promise first, then I’ll make our book');
+      else toast('Our book is ready ♥ One more touch');
     } catch (e) { toast('The book could not be made'); }
     bookState.busy = false;
     drawBookButton();

@@ -41,7 +41,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 3. ⚙️ → **Save backup** → save it to iCloud Drive.
 
 ### Feel (phone A)
-4. Close and reopen the app: no white flash. Tap the splash: it skips at once.
+4. Close and reopen the app: no white flash. The heart slides in from the right with her name; a tune plays (on iPhone, at your first touch).
 5. Balloons drift smoothly. Tap one: pop, sound and confetti, even with the silent switch on.
 6. Open ⚙️, drag the sheet down a little and let go: it springs back. Flick it down: it closes.
 7. Write a promise: the keyboard doesn't cover the text or make the page jump.
@@ -71,5 +71,5 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 ### Reminders (only after you deploy the new Worker, see worker/README.md)
 26. Both: ⚙️ → turn on the daily reminder, pick a time 10 minutes from now (IST).
 27. Lock both phones. Both get "Today's promise ♥" within 5 minutes of that time.
-28. Anniversary: it arrives on the "Together since" date, at your reminder time (09:00 IST if the daily reminder is off).
+28. Send Jan the invitation (⚙️ → **Send … the invitation**). On her phone: open the link, check ⚙️ shows the phone as hers, then **Share → Add to Home Screen**.
 29. ⚙️ → **Unpair** (tap twice), then pair again: it works, with no duplicate notifications.

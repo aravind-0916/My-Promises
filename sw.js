@@ -1,4 +1,4 @@
-const C='my-promises-v13'; // bump on every release
+const C='my-promises-v14'; // bump on every release
 const FILES=['./','index.html','app.js','sound.js','envelope.js',
  'js/splash.js','js/motion.js','js/store.js','js/art.js','js/art-worker.js','js/fx.js','js/sync.js','js/ux.js','js/features.js','js/debug.js',
  'fonts/caveat-latin.woff2','fonts/caveat-latin-ext.woff2','fonts/playfair-latin.woff2','fonts/playfair-latin-ext.woff2','fonts/playfair-italic-latin.woff2','fonts/playfair-italic-latin-ext.woff2',
