@@ -152,7 +152,7 @@ function render(){
  renderHead();tintCrest();
  const L=state.list,me=state.me||'a';
  const shown=L.slice().sort((a,b)=>(b.sealedAt||b.created)-(a.sealedAt||a.created));
- if(!shown.length){$('list').innerHTML='<div class="empty"><div style="font-size:42px" aria-hidden="true">💌</div><h3>Your promise book is empty</h3><p>Write your first promise together, press your thumbprints and seal it in an envelope.</p></div>';emit('render');return}
+ if(!shown.length){$('list').innerHTML='<div class="empty"><div style="font-size:42px" aria-hidden="true">💌</div><h3>Our promise book is empty</h3><p>Let’s write our first promise, press our thumbprints and seal it in an envelope.</p></div>';emit('render');return}
  $('list').innerHTML=shown.map(p=>{
   const cls=`item${p.id===fresh?' pop':''}`;
   if(sealed(p))return`<button type="button" class="${cls}" data-open="${esc(p.id)}"><div class="sealedCard"><div class="thumb" data-thumb aria-hidden="true"></div><div class="sc-meta"><small>${esc(whoLabel(p.who,state.names))}</small><p>${esc(p.text)}</p><div class="chips"><span class="chip">Sealed ${new Date(p.sealedAt||p.created).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span>${p.kept?'<span class="chip kept">✓ Kept</span>':''}</div></div></div></button>`;
@@ -229,11 +229,11 @@ let draft=null,step=1,onlyMine=false,fromLetter=false;
 const DKEY='mpEditorDraft';let autoT=0;
 const readDraft=()=>{try{return JSON.parse(localStorage.getItem(DKEY)||'null')}catch(e){return null}};
 function autosave(){clearTimeout(autoT);autoT=0;if(!draft||!stack.includes($('ed')))return;
- const d={id:draft.id,isNew:!!draft.isNew,created:draft.created,who:draft.who,text:$('ptext').value,note:$('pnote').value};
+ const d={id:draft.id,isNew:!!draft.isNew,created:draft.created,who:draft.who,text:$('ptext').value,note:draft.note||''};
  try{if(d.text.trim()||d.note.trim())localStorage.setItem(DKEY,JSON.stringify(d));else if(readDraft()?.id===d.id)localStorage.removeItem(DKEY)}catch(e){}}
 const clearDraft=id=>{clearTimeout(autoT);autoT=0;if(readDraft()?.id===id)try{localStorage.removeItem(DKEY)}catch(e){}};
 const count=()=>{$('pcount').textContent=`${$('ptext').value.length} / 280`};
-for(const id of['ptext','pnote'])$(id).addEventListener('input',()=>{count();clearTimeout(autoT);autoT=setTimeout(autosave,250)});
+for(const id of['ptext'])$(id).addEventListener('input',()=>{count();clearTimeout(autoT);autoT=setTimeout(autosave,250)});
 addEventListener('pagehide',autosave);document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave()});
 function go(n){
  step=n;const N=state.names;
@@ -241,7 +241,7 @@ function go(n){
  [...$('dots').children].forEach((d,i)=>{d.classList.toggle('on',i===n-1);d.style.display=onlyMine&&i!==n-1?'none':''});
  $('edBack').style.visibility=n>1&&!fromLetter?'visible':'hidden';
  $('edTitle').textContent=n===1?(draft.isNew?'A new promise':'Edit promise'):`${n===2?N.a:N.b} seals`;
- $('edHint').textContent=n===1?'Next, each of you presses a thumbprint and stamps a seal.':n===2?'Ink your thumb, press the paper, then stamp.':'When both seals are on, it goes into an envelope.';
+ $('edHint').textContent=n===1?'Next, you and I each press a thumbprint and stamp a seal.':n===2?'Ink your thumb, press the paper, then stamp.':'When both our seals are on, it goes into an envelope.';
  $('s3Send').textContent=`Send to ${N.b.split(' ').pop()} 💌`;
  $('s3Send').style.display=onlyMine?'none':'';
  $('s2Next').textContent=onlyMine?(hasMark(draft,'b')?'Seal forever ♥':'Seal & send 💌'):hasMark(draft,'b')?'Seal forever ♥':'Next ♥';
@@ -253,17 +253,17 @@ function go(n){
 function setWho(w){draft.who=w;[...$('whoSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w))}
 function openEditor(p,opts={}){
  const N=state.names;onlyMine=!!opts.onlyMine;fromLetter=!!opts.fromLetter;
- draft=p?{...p}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),kept:false,who:'both',text:'',note:'',isNew:true};
- $('whoSeg').innerHTML=[['both','Both of us'],['a',N.a],['b',N.b]].map(([v,t])=>`<button type="button" data-w="${v}">${esc(t)}</button>`).join('');
+ draft=p?{...p}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),kept:false,who:state.me||'a',text:'',note:'',isNew:true};
+ $('whoSeg').innerHTML=[['a',N.a],['b',N.b]].map(([v,t])=>`<button type="button" data-w="${v}">${esc(t)}</button>`).join('');
  const sv=readDraft();let restored=false;
  if(sv&&(p?sv.id===p.id:sv.isNew)){draft={...draft,id:p?draft.id:sv.id,created:p?draft.created:sv.created,who:sv.who,text:sv.text,note:sv.note};restored=!p}
- setWho(draft.who||'both');$('ptext').value=draft.text;$('pnote').value=draft.note||'';count();
+ setWho(draft.who||'both');$('ptext').value=draft.text;count();
  show($('ed'));if(restored)toast('Your draft is back ♥');
  if(opts.side)go(opts.side==='a'?2:3);
  else go(p&&p.text?(!hasMark(p,'a')?2:!hasMark(p,'b')?3:1):1);
 }
 $('whoSeg').onclick=e=>{const b=e.target.closest('button');if(b){setWho(b.dataset.w);autosave()}};
-function readStep1(){const t=$('ptext').value.trim();if(!t){$('ptext').focus();$('ptext').animate?.([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240});return false}draft.text=t;draft.note=$('pnote').value.trim();return true}
+function readStep1(){const t=$('ptext').value.trim();if(!t){$('ptext').focus();$('ptext').animate?.([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240});return false}draft.text=t;return true}
 function upsert(d){
  d={...d};delete d.isNew;const was=state.list.find(q=>q.id===d.id);
  const nowSealed=sealed(d)&&!(was&&sealed(was));if(nowSealed&&!d.sealedAt)d.sealedAt=Date.now();
@@ -334,14 +334,14 @@ const addLinkHandler=(name,fn)=>{linkHandlers[name]=fn};
 
 /* ---------- letters ---------- */
 function sendForSeal(p){
- const me=state.me||'a',to=state.names[other(me)],tk=openStage(`Send it to ${to}`,`Your seal is on. ${to} adds hers and it seals forever.`);
+ const me=state.me||'a',to=state.names[other(me)],tk=openStage(`Send it to ${to}`,`My seal is on. Once ${to} adds the other, it’s ours forever.`);
  makeEnv(p,'closed');
  const fallback=[[`Send to ${to} 💌`,'gold',()=>shareLetter(p,'sign')],['Later','ghost',closeStage]];
  if(!paired()){actions(fallback);return}
  actions([['Sending…','gold',()=>{}],['Later','ghost',closeStage]]);
  Sync.send({title:`💌 ${state.names[me]} sent you a promise to seal`,body:`“${p.text.slice(0,90)}”`,url:linkFor(p),tag:'p-'+p.id}).then(r=>{
   if(tk!==stageTok)return;
-  if(r.ok){$('stH').textContent='Sent ♥';$('stP').textContent=`${to} got a notification and can add her seal.`;actions([['Done','gold',closeStage],['Share link too','ghost',()=>shareLetter(p,'sign')]])}
+  if(r.ok){$('stH').textContent='Sent ♥';$('stP').textContent=`${to} got a notification. Now it just needs that second seal.`;actions([['Done','gold',closeStage],['Share link too','ghost',()=>shareLetter(p,'sign')]])}
   else if(r.queued){$('stH').textContent='Saved to send';$('stP').textContent=`No connection right now. ${to} gets it as soon as you're back online ♥`;actions([['Done','gold',closeStage],['Share link instead','ghost',()=>shareLetter(p,'sign')]])}
   else{toast('Could not send a notification. Share the link instead');actions(fallback)}});
 }
@@ -401,7 +401,7 @@ function actions(btns){$('sact').innerHTML='';const duo=btns.length>2;let wrap=n
  btns.forEach(([label,cls,fn],i)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=label;b.onclick=fn;
   if(duo&&i>0){if(!wrap){wrap=document.createElement('div');wrap.className='duo';$('sact').appendChild(wrap)}wrap.appendChild(b)}else $('sact').appendChild(b)})}
 async function ceremony(p,opts={}){
- const tk=openStage('Sealing your promise','Both seals are on. Into the envelope it goes.');
+ const tk=openStage('Sealing your promise','Both our seals are on. Into the envelope it goes.');
  await new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); // let the stage paint before building the envelope: two short tasks, not one long one
  if(tk!==stageTok)return;
  makeEnv(p,'open');await wait(reduce?0:420);if(tk!==stageTok)return;

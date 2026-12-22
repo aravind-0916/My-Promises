@@ -224,13 +224,11 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
  <div class="shead"><button type="button" class="round" id="edBack" aria-label="Back">‹</button><h2 id="edTitle">A new promise</h2><button type="button" class="round" id="edClose" aria-label="Close">✕</button></div>
  <div class="dots" id="dots"><i></i><i></i><i></i></div>
  <section class="step" data-s="1">
-  <span class="lab">Who is promising</span>
-  <div class="opts" id="whoSeg"></div>
+  <span class="lab">Who's promising?</span>
+  <div class="opts" id="whoSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
   <label class="lab" for="ptext">The promise</label>
-  <textarea class="field" id="ptext" maxlength="280" placeholder="to always share the last bite of dessert" aria-describedby="pcount"></textarea>
+  <textarea class="field" id="ptext" maxlength="280" placeholder="to always share the last bite of dessert with you" aria-describedby="pcount"></textarea>
   <p class="counter" id="pcount">0 / 280</p>
-  <label class="lab" for="pnote">A little note <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
-  <input class="field" id="pnote" maxlength="160" placeholder="made on our evening walk">
   <div class="row"><button type="button" class="ghost" id="s1Save">Save draft</button><button type="button" class="gold" id="s1Next">Seal it ♥</button></div>
  </section>
  <section class="step" data-s="2">
@@ -251,12 +249,12 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
 <form class="sheet" id="st" role="dialog" aria-modal="true" aria-labelledby="stTitle">
  <div class="grab"></div>
  <div class="shead"><button type="button" class="round hid" tabindex="-1">‹</button><h2 id="stTitle">Settings</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
- <div class="grid2"><div><label class="lab" for="na">His name</label><input class="field" id="na" maxlength="24" autocomplete="off"></div><div><label class="lab" for="nb">Her name</label><input class="field" id="nb" maxlength="24" autocomplete="off"></div></div>
- <div class="grid2"><div><label class="lab" for="sa">His seal</label><input class="field" id="sa" maxlength="8" autocomplete="off" style="color:#8fb0ff;font-weight:800;text-transform:uppercase"></div><div><label class="lab" for="sb">Her seal</label><input class="field" id="sb" maxlength="8" autocomplete="off" style="color:#ff8fb3;font-weight:800;text-transform:uppercase"></div></div>
+ <div class="grid2"><div><label class="lab" for="na">My name</label><input class="field" id="na" maxlength="24" autocomplete="off"></div><div><label class="lab" for="nb">Your name</label><input class="field" id="nb" maxlength="24" autocomplete="off"></div></div>
+ <div class="grid2"><div><label class="lab" for="sa">My seal</label><input class="field" id="sa" maxlength="8" autocomplete="off" style="color:#8fb0ff;font-weight:800;text-transform:uppercase"></div><div><label class="lab" for="sb">Your seal</label><input class="field" id="sb" maxlength="8" autocomplete="off" style="color:#ff8fb3;font-weight:800;text-transform:uppercase"></div></div>
  <label class="lab" for="since">Together since</label><input class="field" id="since" type="date">
- <span class="lab">This phone belongs to</span><div class="opts" id="meSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+ <span class="lab">Is this my phone or yours?</span><div class="opts" id="meSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
  <div class="row"><button type="submit" class="gold">Save</button></div>
- <span class="lab" style="margin-top:26px">Open a letter you received</span>
+ <span class="lab" style="margin-top:26px">Open a letter I sent you</span>
  <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
  <div id="stSlotStyle"></div>
  <div id="stSlotSplash"></div>
@@ -264,7 +262,7 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
  <div id="stSlotPush"></div>
  <span class="lab" style="margin-top:26px">Backup</span>
  <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
- <p class="hint" id="bkNote">Your promises live on this phone. Keep a backup in iCloud Drive.</p>
+ <p class="hint" id="bkNote">Our promises live on this phone. Keep a backup in iCloud Drive.</p>
  <div id="stSlotData"></div>
 </form>
 
@@ -323,17 +321,17 @@ textarea.field{min-height:110px;resize:none;font-family:var(--hand);font-size:ca
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/splash.js?v=12" defer></script>
-<script src="sound.js?v=12" defer></script>
-<script src="js/motion.js?v=12" defer></script>
-<script src="js/store.js?v=12" defer></script>
-<script src="js/art.js?v=12" defer></script>
-<script src="envelope.js?v=12" defer></script>
-<script src="js/fx.js?v=12" defer></script>
-<script src="app.js?v=12" defer></script>
-<script src="js/sync.js?v=12" defer></script>
-<script src="js/ux.js?v=12" defer></script>
-<script src="js/features.js?v=12" defer></script>
-<script src="js/debug.js?v=12" defer></script>
+<script src="js/splash.js?v=13" defer></script>
+<script src="sound.js?v=13" defer></script>
+<script src="js/motion.js?v=13" defer></script>
+<script src="js/store.js?v=13" defer></script>
+<script src="js/art.js?v=13" defer></script>
+<script src="envelope.js?v=13" defer></script>
+<script src="js/fx.js?v=13" defer></script>
+<script src="app.js?v=13" defer></script>
+<script src="js/sync.js?v=13" defer></script>
+<script src="js/ux.js?v=13" defer></script>
+<script src="js/features.js?v=13" defer></script>
+<script src="js/debug.js?v=13" defer></script>
 </body>
 </html>

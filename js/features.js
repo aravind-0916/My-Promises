@@ -574,7 +574,7 @@
       if (en.isIntersecting) { fillThumb(en.target); memIO.unobserve(en.target); }
     }), { rootMargin: '300px' }) : null;
     if (!items.length) {
-      body.appendChild(h('p', { class: 'ft-empty', text: 'Your sealed promises will gather here, month by month.' }));
+      body.appendChild(h('p', { class: 'ft-empty', text: 'Our sealed promises will gather here, month by month.' }));
       return;
     }
     // one formatter each: toLocaleDateString per row is very slow in WebKit
@@ -704,7 +704,7 @@
       const art = current();
       preview.hidden = remove.hidden = !art;
       pick.textContent = art ? 'Choose another photo' : 'Choose a photo of us';
-      hint.textContent = art ? 'Your photo appears in little letters when the app opens. It never leaves this phone.' : 'The app can draw a photo of you two in little letters at launch. It never leaves this phone.';
+      hint.textContent = art ? 'Our photo appears in little letters when the app opens. It never leaves this phone.' : 'I can draw a photo of us in little letters when the app opens. It never leaves this phone.';
     };
     pick.addEventListener('click', () => input.click());
     input.addEventListener('change', async () => {

@@ -187,7 +187,7 @@
   function applyPair(o, { silent } = {}) {
     if (!o || !validSub(o.s) || (o.w !== 'a' && o.w !== 'b')) return false;
     const p = P();
-    if (p.mySub && p.mySub.endpoint === o.s.endpoint) { if (!silent) toast('That is your own link. Send it to your love'); return true; }
+    if (p.mySub && p.mySub.endpoint === o.s.endpoint) { if (!silent) toast('That link is for the other phone, not this one'); return true; }
     const same = !!(p.partnerSub && p.partnerSub.endpoint === o.s.endpoint) && !p.partnerGone && S().me === other(o.w);
     p.partnerSub = o.s; delete p.partnerGone;
     S().me = other(o.w);
@@ -232,7 +232,7 @@
     const url = pairLink();
     if (!url) { toast('Turn on notifications first'); return; }
     try { if (navigator.share) { await navigator.share({ title: 'Pair with me 💞', text: `💞 ${nameOf(me())} wants to pair notifications`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(url); toast('Pairing link copied. Send it to your love'); } catch (e) { prompt('Copy this link', url); }
+    try { await navigator.clipboard.writeText(url); toast('Pairing link copied. Paste it in our chat'); } catch (e) { prompt('Copy this link', url); }
   }
 
   /* ---------- delivery receipts ---------- */
@@ -285,7 +285,7 @@
     btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1500);
     const p = find(id);
     const res = await send({ title: `${REACT[r].e} ${nameOf(me())} sent you ${REACT[r].noun}`, body: p ? String(p.text).slice(0, 90) : '', url: base() + '#react=' + enc({ id, r, at: Date.now(), from: me() }), tag: `r-${id}-${r}` });
-    toast(res.ok ? `Sent ${REACT[r].e}` : res.queued ? "Will send when you're back online" : res.gone ? 'Their phone needs re-pairing (Settings)' : 'Could not send. Check the relay key in Settings');
+    toast(res.ok ? `Sent ${REACT[r].e}` : res.queued ? "Will send when you're back online" : res.gone ? 'The other phone needs re-pairing (Settings)' : 'Could not send. Check the relay key in Settings');
   }
   function drawExtra() {
     if (!current || !current.el.isConnected) return;
@@ -316,7 +316,7 @@
     if (!slot || slot.querySelector('#pushState')) return;
     slot.innerHTML = `<span class="lab sy-h">Notifications</span>
 <p class="pushState" id="pushState" role="status"></p>
-<div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair with partner</button></div>
+<div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair our phones</button></div>
 <div class="row sy-row"><input class="field" id="pairIn" aria-label="Paste a pairing link" placeholder="Paste a pairing link" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="ghost" id="pairGo">Pair</button></div>
 <div class="row sy-row"><input class="field" id="relayIn" aria-label="Relay key" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="ghost" id="relaySave">Save</button></div>
 <div class="row sy-row"><button type="button" class="ghost" id="unpairBtn" hidden>Unpair</button></div>`;
@@ -362,11 +362,11 @@
     else if (!p.mySub) t = 'Notifications are off on this phone.';
     else t = 'Notifications are on ✓ ';
     if (p.partnerSub && p.partnerGone) t += `<br><b>${partner}'s phone stopped receiving.</b> Tap Re-pair and send the link again.`;
-    else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Not paired yet: tap “Pair with partner” and send them the link.';
+    else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Not paired yet: tap “Pair our phones” and send the link to the other phone.';
     if (!hasRelay()) t += ' <br>Relay not set up: paste the relay code below.';
     el.innerHTML = t;
     if ($('pushOn')) $('pushOn').disabled = !supported();
-    if ($('pairBtn')) { $('pairBtn').disabled = !p.mySub; $('pairBtn').textContent = p.partnerSub ? 'Re-pair' : 'Pair with partner'; }
+    if ($('pairBtn')) { $('pairBtn').disabled = !p.mySub; $('pairBtn').textContent = p.partnerSub ? 'Re-pair' : 'Pair our phones'; }
     if ($('unpairBtn')) $('unpairBtn').hidden = !p.partnerSub;
     drawDaily();
   }

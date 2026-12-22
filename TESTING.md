@@ -61,7 +61,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 19. Turn on Airplane Mode and reopen the app: it looks the same. Turn it off.
 
 ### Two phones
-20. A: ⚙️ → check the relay key is saved → **Enable notifications** → **Pair with partner** → send the link to B.
+20. A: ⚙️ → check the relay key is saved → **Enable notifications** → **Pair our phones** → send the link to B.
 21. B: copy the link → open the Home Screen app → ⚙️ → paste under "Paste a pairing link" → **Pair** → **Enable notifications**. A gets "Paired"; tap it.
 22. A: write and seal a promise → **Send**. B gets a push; tap it, open the envelope, add the seal.
 23. A gets "Sealed forever ♥", and "opened your promise" once B has opened the envelope.

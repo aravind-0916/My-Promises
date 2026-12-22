@@ -12,7 +12,7 @@ test.describe('first launch', () => {
     await page.click('#splash');
     await expect(page.locator('#splash')).toHaveCount(0, { timeout: 5000 });
     await expect(page.locator('h1')).toHaveText('My promises');
-    await expect(page.locator('#list .empty h3')).toHaveText('Your promise book is empty');
+    await expect(page.locator('#list .empty h3')).toHaveText('Our promise book is empty');
     await expect(page.locator('#nA')).toHaveText('Stupid man');
     await expect(page.locator('#nB')).toHaveText('Amazing Jan');
     await expectClean(page);
@@ -24,7 +24,7 @@ test.describe('first launch', () => {
 test.describe('create and seal', () => {
   test('write, ink/print/stamp for both, ceremony, envelope card, survives reload', async ({ page }, info) => {
     await boot(page);
-    await writePromise(page, 'to always share the last bite of dessert 🍰', 'made on our walk');
+    await writePromise(page, 'to always share the last bite of dessert 🍰');
     await shot(page, '03-editor-step1', info);
     await page.click('#s1Next');
     await expect(page.locator('#edTitle')).toHaveText('Stupid man seals');
@@ -47,7 +47,7 @@ test.describe('create and seal', () => {
     await shot(page, '07-home-sealed', info);
     const st = await state(page);
     expect(st.list).toHaveLength(1);
-    expect(st.list[0]).toMatchObject({ who: 'both', note: 'made on our walk', kept: false });
+    expect(st.list[0]).toMatchObject({ who: 'a', note: '', kept: false });
     expect(st.list[0].mA.t).toBe('ARAV'); expect(st.list[0].mB.t).toBe('JAN'); expect(st.list[0].sealedAt).toBeGreaterThan(0);
     await page.reload(); await page.waitForFunction(() => window.MP);
     await expect(page.locator('#list .sealedCard')).toHaveCount(1);

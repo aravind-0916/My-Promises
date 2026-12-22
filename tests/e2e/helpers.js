@@ -52,11 +52,10 @@ async function stamp(page, K) {
   await page.mouse.click(box.x + box.width * 0.35, box.y + box.height * 0.6);
   await expect(page.locator(wrap)).toHaveAttribute('data-p', 'done');
 }
-async function writePromise(page, text, note = '') {
+async function writePromise(page, text) {
   await page.click('#addBtn');
   await expect(page.locator('#ed')).toHaveClass(/open/);
   await page.fill('#ptext', text);
-  if (note) await page.fill('#pnote', note);
 }
 const stageVisible = (page) => expect(page.locator('#stage')).toBeVisible();
 const actionBtn = (page, name) => page.locator('#sact button', { hasText: name }).first();

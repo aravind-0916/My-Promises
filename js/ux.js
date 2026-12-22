@@ -67,12 +67,12 @@ html.lock .mo-update{display:none}
     el.innerHTML = `
 <div class="onb-top"><button type="button" class="onb-skip" aria-label="Skip the introduction">Skip</button></div>
 <div class="onb-track">
- <section class="onb-card" role="group" aria-label="1 of 3"><div class="onb-art" aria-hidden="true">💌</div><h2>Your promise book</h2><p>A private little book for the two of you. Write the promises you make to each other and keep them somewhere lovely.</p><p>Everything stays on your phones.</p></section>
- <section class="onb-card" role="group" aria-label="2 of 3"><div class="onb-art" aria-hidden="true">🔏</div><h2>How sealing works</h2><ol><li>Write the promise.</li><li>Each of you presses a thumbprint and stamps a seal.</li><li>It goes into an envelope, sealed for good.</li></ol><p>Apart? Send it as a link and your love adds their seal.</p></section>
- <section class="onb-card" role="group" aria-label="3 of 3"><div class="onb-art" aria-hidden="true">📱</div><h2>This phone belongs&nbsp;to…</h2>
+ <section class="onb-card" role="group" aria-label="1 of 3"><div class="onb-art" aria-hidden="true">💌</div><h2>Our promise book</h2><p>I made this little book for you and me. Let’s write down the promises we make to each other and keep them somewhere lovely.</p><p>Everything stays on our phones.</p></section>
+ <section class="onb-card" role="group" aria-label="2 of 3"><div class="onb-art" aria-hidden="true">🔏</div><h2>How we seal one</h2><ol><li>We write the promise.</li><li>You and I each press a thumbprint and stamp a seal.</li><li>It goes into an envelope, sealed for good.</li></ol><p>Not together right now? We send it as a link and the other one of us adds their seal.</p></section>
+ <section class="onb-card" role="group" aria-label="3 of 3"><div class="onb-art" aria-hidden="true">📱</div><h2>Is this my phone or&nbsp;yours?</h2>
   <div class="onb-me">${['a', 'b'].map(k => `<button type="button" data-me="${k}" aria-pressed="${((MP.state && MP.state.me) || 'a') === k}">${esc(N[k])}</button>`).join('')}</div>
-  ${canNotify ? '<p>Get a notification when your love sends you a promise.</p><button type="button" class="ghost onb-notify">Enable notifications</button>'
-    : '<p>For notifications, add this app to your Home Screen (Share, then Add to Home Screen) and turn them on in Settings.</p>'}
+  ${canNotify ? '<p>Turn on notifications so you know when I send you a promise.</p><button type="button" class="ghost onb-notify">Enable notifications</button>'
+    : '<p>To hear from me, add this app to your Home Screen (Share, then Add to Home Screen) and turn notifications on in Settings.</p>'}
  </section>
 </div>
 <div class="onb-foot"><div class="onb-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div><button type="button" class="gold onb-next">Next</button></div>`;
@@ -202,7 +202,7 @@ html.lock .mo-update{display:none}
       document.body.appendChild(net);
     }
     clearTimeout(netT);
-    if (!online) { net.textContent = 'You’re offline. Your promises are safe here\u00a0♥'; net.classList.add('show'); }
+    if (!online) { net.textContent = 'You’re offline. Our promises are safe here\u00a0♥'; net.classList.add('show'); }
     else if (announce && net.classList.contains('show')) { net.textContent = 'Back online ♥'; netT = setTimeout(() => net.classList.remove('show'), 2200); }
     else net.classList.remove('show');
   }

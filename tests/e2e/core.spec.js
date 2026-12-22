@@ -76,15 +76,22 @@ test('an app killed during the undo window does not resurrect the promise', asyn
   const s = await state(page); expect(s.list).toHaveLength(1); expect(s.trash).toBeUndefined();
 });
 
+test('the editor offers the two of us and no note field', async ({ page }) => {
+  await boot(page);
+  await page.click('#addBtn');
+  await expect(page.locator('#whoSeg button')).toHaveCount(2);
+  await expect(page.locator('#whoSeg button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(page.locator('#pnote')).toHaveCount(0);
+});
+
 test('the editor text survives the app being killed', async ({ page }) => {
   await boot(page);
-  await writePromise(page, 'half written promise', 'and a note');
+  await writePromise(page, 'half written promise');
   await expect(page.locator('#pcount')).toHaveText('20 / 280');
   await page.waitForTimeout(400);
   await page.reload(); await page.waitForFunction(() => window.MP);
   await page.click('#addBtn');
   await expect(page.locator('#ptext')).toHaveValue('half written promise');
-  await expect(page.locator('#pnote')).toHaveValue('and a note');
   await page.click('#s1Save');
   await page.click('#addBtn');
   await expect(page.locator('#ptext')).toHaveValue(''); // saved drafts do not come back a second time
