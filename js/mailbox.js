@@ -77,8 +77,8 @@
       }
       if (typeof o.id !== 'string') continue;
       const list = S().list, had = list.find((p) => p.id === o.id);
-      if (o.x) { // torn up over there: a promise I have not sealed goes too, one I sealed is mine to keep
-        if (had && !MP().hasMark(had, me)) { list.splice(list.indexOf(had), 1); news.gone.push(had); changed = true; }
+      if (o.x) { // torn up over there: it leaves this book too, sealed or not
+        if (o.f !== me || had) { if (MP().drop(o.id)) news.gone.push(had); changed = true; }
         continue;
       }
       if (typeof o.t !== 'string' || (S().gone || []).includes(o.id)) continue;
@@ -101,7 +101,7 @@
     const name = S().names[other];
     if (news.sealed.length) MP().toast(`${name} sealed your promise ♥`);
     else if (news.waiting.length) MP().toast(`💌 ${name} sent you a promise to seal`);
-    else if (news.gone.length) MP().toast(`${name} took back a promise`);
+    else if (news.gone.length) MP().toast(`${name} tore up a promise`);
   }
 
   /* ---------- one round: send what changed, collect what is new ---------- */

@@ -75,7 +75,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 28. Both phones: open the app once after updating. ⚙️ says "Our two books stay the same, always ♥". Promises that differed before now match.
 29. B: turn notifications for the app off in iPhone Settings. A: write, seal and send. B: just open the app: the promise is waiting.
 30. B: seal it while A has the app open on the home screen: A sees it change by itself within about 10 seconds.
-31. A: tear up a promise B has not sealed: it goes from B's book too. One you both sealed stays in B's book.
+31. A: tear up a promise, then wait 5 seconds. It leaves B's book too, sealed or not. The same the other way round.
 
 ### Invitation
 32. A: ⚙️ → **Send Amazing Jan the invitation** → WhatsApp shows the "My Promises" card.

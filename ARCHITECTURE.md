@@ -92,7 +92,7 @@ State, not events: each install (`dev`, random) uploads its own latest copy of e
 * **Rows.** One per install and promise, `INSERT OR REPLACE`; the auto-increment `seq` is the cursor. Rows older than 30 days are deleted by a daily cron; a phone in use renews its rows every 20 days, so one that stayed away longer still gets everything.
 * **What travels:** text, seals, sealed date, kept, opened, my reactions, and one `me` row (who, push subscription, "together since"). Kept notes, photos and unsealed drafts never leave the phone.
 * **When:** at once on sealing or sending, 250 ms after any `save()` that changed something shared, on opening, on `online`, and every 8 s while visible. Fingerprints of what was uploaded (`localStorage.mpMailbox.v1`, not in backups) keep quiet rounds empty.
-* **Merging:** seals are only ever added. Kept: latest change wins (`keptT`). Torn up: removes it from the other phone only if that phone has not sealed it. Rounds pause while Undo is showing.
+* **Merging:** seals are only ever added. Kept: latest change wins (`keptT`). Torn up on either phone: it leaves both books, sealed or not (`MP.drop`). Rounds pause while Undo is showing.
 * **Pairing** is one-link: the `me` row tells each phone the other's current subscription. A phone not seen before makes everyone upload the whole book again. Phones paired before the mailbox existed say hello once by push, and both settle on the smaller couple id.
 
 ## Pairing by code (`js/invite.js`)

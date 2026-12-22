@@ -161,16 +161,31 @@ test('opened, reactions and kept travel both ways, once', async ({ browser }, in
   await done(A, B);
 });
 
-test('torn up: an unsealed request goes from the other book too, a sealed promise stays, nothing comes back', async ({ browser }, info) => {
-  const srv = await makeServer(), L = [half('t1', 'never mind'), sealedPromise('t2', 'forever is forever')];
-  const A = await phone(browser, info, srv, 'a', { list: L }), B = await phone(browser, info, srv, 'b');
-  await look(B); await expect(B.locator('#list .item')).toHaveCount(2);
-  await A.evaluate(() => { MP.tearUp('t1'); MP.tearUp('t2'); });
-  await expect.poll(async () => (await state(A)).gone.length, { timeout: 9000 }).toBe(2);
-  await look(A); await look(B); await look(A);
-  expect((await state(B)).list.map((p) => p.id)).toEqual(['t2']);
-  expect((await state(A)).list).toEqual([]);
-  await A.reload(); await A.waitForFunction(() => window.Mailbox); await look(A); expect((await state(A)).list).toEqual([]);
+for (const [w, r] of [['a', 'b'], ['b', 'a']]) test(`torn up by ${w}: sealed or not, it leaves both books and never comes back`, async ({ browser }, info) => {
+  const srv = await makeServer(), L = [half('t1', 'never mind'), sealedPromise('t2', 'forever is forever'), sealedPromise('t3', 'this one stays')];
+  const W = await phone(browser, info, srv, w, { list: L }), R = await phone(browser, info, srv, r);
+  await look(R); await expect(R.locator('#list .item')).toHaveCount(3); await look(W);
+  await W.evaluate(() => { MP.tearUp('t1'); MP.tearUp('t2'); });
+  await look(R); expect((await state(R)).list.map((p) => p.id)).toContain('t2'); // Undo is still possible
+  await expect.poll(async () => (await state(W)).gone.length, { timeout: 9000 }).toBe(2);
+  for (const p of [W, R, W, R]) await look(p);
+  for (const p of [W, R]) { await p.reload(); await p.waitForFunction(() => window.Mailbox); await look(p); expect((await state(p)).list.map((x) => x.id)).toEqual(['t3']); }
+  const N = await phone(browser, info, srv, r); await look(N); await look(W); await look(R); await look(N); // a new phone gets the book without it
+  expect((await state(N)).list.map((x) => x.id)).toEqual(['t3']);
+  await done(W, R, N);
+});
+
+test('torn up while the other one has it open: the view closes; Undo in time changes nothing there', async ({ browser }, info) => {
+  const srv = await makeServer(), L = [sealedPromise('o1', 'open right now'), half('o2', 'being sealed')];
+  const A = await phone(browser, info, srv, 'a', { list: L }), B = await phone(browser, info, srv, 'b'); await look(B); await look(A);
+  const tear = async (id) => { await A.evaluate((x) => MP.askTearUp(MP.state.list.find((p) => p.id === x)), id); await expect(A.locator('#dlHint')).toContainText('It leaves both our books.'); await A.click('#dlYes'); };
+  await tear('o1'); await A.click('#toast button'); await look(A); await look(B); expect((await state(B)).list.length).toBe(2);
+  await B.evaluate(() => MP.viewSealed(MP.state.list.find((p) => p.id === 'o1'))); await tear('o1');
+  await expect.poll(async () => { await look(A); await look(B); return (await state(B)).list.map((p) => p.id); }, { timeout: 12000 }).toEqual(['o2']);
+  expect(await B.evaluate(() => MP.stack())).toEqual([]); await expect(B.locator('#toast')).toContainText('tore up a promise');
+  await B.evaluate(() => MP.openEditor(MP.state.list[0])); await tear('o2');
+  await expect.poll(async () => { await look(A); await look(B); return (await state(B)).list.length; }, { timeout: 12000 }).toBe(0);
+  expect(await B.evaluate(() => MP.stack())).toEqual([]);
   await done(A, B);
 });
 

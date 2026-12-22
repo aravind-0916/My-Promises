@@ -314,7 +314,7 @@ $('list').addEventListener('click',e=>{
 $('today').addEventListener('click',e=>{if(!e.target.closest('#waitBtn'))return;const me=state.me||'a',p=state.list.find(q=>!hasMark(q,me)&&hasMark(q,other(me)));if(p)openEditor(p)});
 let delId=null;
 function askTearUp(p){ // opens on top of the stage: the overlay manager stacks it above
- delId=p.id;$('dlText').textContent='“'+p.text+'”';$('dlHint').textContent='I’ll give you 5 seconds to undo, in case you change your mind.';show($('dl'));
+ delId=p.id;$('dlText').textContent='“'+p.text+'”';$('dlHint').textContent=((p.mA||p.mB)&&(paired()||linked())?'It leaves both our books. ':'')+'I’ll give you 5 seconds to undo, in case you change your mind.';show($('dl'));
 }
 $('dlYes').onclick=()=>{if(!delId)return;const id=delId;delId=null;closeOverlay($('dl'));closeStage();tearUp(id)};
 /* tear-up is held for 5 s; it only becomes final (photo, queued sends) after that */
@@ -322,6 +322,16 @@ let bin=null,binT=0;
 function finalize(){clearTimeout(binT);const t=bin||state.trash;bin=null;if(!t)return;delete state.trash;clearDraft(t.p.id);
  if(t.p.mA||t.p.mB)state.gone=[...state.gone.filter(id=>id!==t.p.id),t.p.id].slice(-300); // so the other phone hears, and it never comes back from there
  state.outbox=state.outbox.filter(m=>(m.msg?.tag||m.tag)!=='p-'+t.p.id);save();window.Store?.del('photo:'+t.p.id);emit('deleted',{promise:t.p})}
+/* torn up on the other phone: it leaves this book too, and whatever is showing it closes */
+function drop(id){
+ const i=state.list.findIndex(p=>p.id===id),p=i<0?null:state.list[i];if(p)state.list.splice(i,1);
+ state.gone=[...state.gone.filter(g=>g!==id),id].slice(-300);if(!p)return null;
+ state.outbox=state.outbox.filter(m=>(m.msg?.tag||m.tag)!=='p-'+id);
+ if(delId===id){delId=null;closeOverlay($('dl'))}
+ if(stack.includes($('ed'))&&draft?.id===id){draft=null;closeOverlay($('ed'))}
+ if(shown===id&&stack.includes($('stage')))closeStage();
+ clearDraft(id);save();window.Store?.del('photo:'+id);emit('deleted',{promise:p});return p;
+}
 function tearUp(id){
  finalize();const i=state.list.findIndex(p=>p.id===id);if(i<0)return;
  bin={p:state.list[i],i};state.list.splice(i,1);state.trash=bin;save();render();
@@ -378,11 +388,11 @@ function mergeLetter(L,batch){
 }
 
 /* the stage */
-let env=null,stageTok=0;
+let env=null,stageTok=0,shown='';
 function openStage(h,pTxt){
  try{env?.destroy()}catch(e){}env=null;
  $('stH').textContent=h;$('stP').textContent=pTxt;$('sact').innerHTML='';$('tapHint').textContent='';$('ehost').innerHTML='';$('ehost').onclick=null;document.querySelector('.estage').style.minHeight='';$('stage').scrollTop=0;
- openOverlay($('stage'));drawSound();return ++stageTok;
+ shown='';openOverlay($('stage'));drawSound();return ++stageTok;
 }
 function closeStage(){
  stageTok++; // invalidates every pending async step of the previous stage
@@ -439,7 +449,7 @@ async function ceremony(p,opts={}){
 }
 function viewSealed(p){
  const tk=openStage('A sealed promise',`${state.names.a} ♥ ${state.names.b}`);
- makeEnv(p,'closed');$('tapHint').textContent='MY HEART IS INSIDE ♥';
+ shown=p.id;makeEnv(p,'closed');$('tapHint').textContent='MY HEART IS INSIDE ♥';
  let opened=false;
  const doOpen=async()=>{if(opened)return;opened=true;$('ehost').onclick=null;$('tapHint').textContent='';try{await env.open()}catch(e){}fitEnv();
   if(tk!==stageTok)return;
@@ -520,7 +530,7 @@ document.querySelectorAll('.sheet').forEach(wireSheet);
 window.Motion?.swipeDown?.($('stage'),{onDismiss:closeStage});
 window.MP={get state(){return state},set state(v){state=migrate(v)},firstRun,migrate,restore,save,render,toast,on,emit,
  openOverlay,closeOverlay,closeTop,closeAll,stack:()=>stack.map(e=>e.id),makeSheet,
- openEditor,viewSealed,askTearUp,tearUp,shareLetter,linkFor,base,addLinkHandler,handleUrl,receive,closeStage,fitEnv,
+ openEditor,viewSealed,askTearUp,tearUp,drop,shareLetter,linkFor,base,addLinkHandler,handleUrl,receive,closeStage,fitEnv,
  sealed,hasMark,names:()=>state.names,me:()=>state.me||'a',other,monogram,wax,sealName,fmt,b64u,pack,unpack,mergeLetter,readLetter,newSeed,
  markImage:(k,m)=>Art.markSync(k,m,m.t||sealName(k)),genPrint:(...a)=>Art.genPrint(...a),genSeal:(...a)=>Art.genSeal(...a),
  readPair:str=>{const m=/#pair=([A-Za-z0-9_-]+)/.exec(str||'');if(!m)return null;try{return JSON.parse(b64u.dec(m[1]))}catch(e){return null}},

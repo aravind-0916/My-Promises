@@ -66,7 +66,7 @@ function loadCache() {
     addEventListener: (n, f) => (handlers[n] = f), skipWaiting: () => state.skipped++,
   };
   class Req { constructor(url, o = {}) { this.url = url; this.cache = o.cache; } }
-  const caches = { open: async () => cache, keys: async () => ['my-promises-v18', 'my-promises-v19', 'another-app'], delete: async (k) => state.deleted.push(k) };
+  const caches = { open: async () => cache, keys: async () => ['my-promises-v19', 'my-promises-v20', 'another-app'], delete: async (k) => state.deleted.push(k) };
   vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self, caches, fetch: async (r) => 'network:' + r.url, URL, Request: Req, console });
   return { handlers, store, added, state };
 }
@@ -92,7 +92,7 @@ test('every precached file exists (one missing file would fail the whole install
 test('activate deletes only old versions of this app', async () => {
   const { handlers, state } = loadCache();
   await waitable(handlers.activate, {});
-  assert.deepEqual(state.deleted, ['my-promises-v18']);
+  assert.deepEqual(state.deleted, ['my-promises-v19']);
 });
 
 test('cache first for app files; navigations ignore the query; relay and other requests go to the network', async () => {
