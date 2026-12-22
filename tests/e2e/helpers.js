@@ -57,6 +57,16 @@ async function writePromise(page, text) {
   await expect(page.locator('#ed')).toHaveClass(/open/);
   await page.fill('#ptext', text);
 }
+/** Hand the half-sealed promise to the other person (as if on their phone), stamp, confirm. */
+async function sealOtherSide(page) {
+  await page.click('#sact button:has-text("Later")');
+  await page.evaluate(() => { MP.state.me = 'b'; MP.save(); MP.render(); });
+  await page.click('#list [data-edit]');
+  await stamp(page, 'B');
+  await page.click('#s3Next');
+  await page.click('#scYes');
+  await page.evaluate(() => { MP.state.me = 'a'; MP.save(); });
+}
 const stageVisible = (page) => expect(page.locator('#stage')).toBeVisible();
 const actionBtn = (page, name) => page.locator('#sact button', { hasText: name }).first();
 /** Wait until the ceremony has finished (the "Done" button appears). */
@@ -71,4 +81,4 @@ async function openEnvelope(page) {
 const state = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('ourPromises.v1')));
 const overflowOf = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return { sw: e.scrollWidth, cw: e.clientWidth }; }, sel);
 
-module.exports = { boot, shot, expectClean, stamp, writePromise, stageVisible, actionBtn, ceremonyDone, openEnvelope, state, overflowOf, sealedPromise, LEGACY_PNG, rA, rB };
+module.exports = { sealOtherSide, boot, shot, expectClean, stamp, writePromise, stageVisible, actionBtn, ceremonyDone, openEnvelope, state, overflowOf, sealedPromise, LEGACY_PNG, rA, rB };

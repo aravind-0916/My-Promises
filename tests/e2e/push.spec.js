@@ -102,7 +102,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
 
   // --- A writes, stamps ARAV, sends: a push goes to B's subscription, not the share sheet
   await writePromise(a, 'to hold your hand in every crowd');
-  await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next'); await a.click('#s3Send');
+  await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next');
   await expect(a.locator('#stH')).toHaveText('Sent ♥');
   expect(A.sent).toHaveLength(1);
   const p1 = A.sent[0].body;
@@ -118,7 +118,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   await shot(b, '21-notification-opens-envelope', info);
   await openEnvelope(b);
   await actionBtn(b, 'Add my seal').click();
-  await stamp(b, 'B'); await b.click('#s3Next');
+  await stamp(b, 'B'); await b.click('#s3Next'); await b.click('#scYes');
   await ceremonyDone(b);
   // final seal -> "Sealed forever" push to A
   // B also sent one "opened your promise" receipt when she opened the envelope
@@ -145,7 +145,7 @@ test('offline: the letter is queued, and the share sheet is still offered', asyn
   await A.ctx.unroute(RELAY + '/**');
   await A.ctx.route(RELAY + '/**', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.abort());
   await a.evaluate((c) => { const s = MP.state; s.push = { mySub: { endpoint: 'https://web.push.apple.com/fake-A' }, partnerSub: { endpoint: 'https://web.push.apple.com/fake-B', keys: {} }, relay: { url: c.split(' ')[0], key: c.split(' ')[1] } }; MP.state = s; MP.save(); }, RELAY_CODE);
-  await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next'); await a.click('#s3Send');
+  await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next');
   await expect(a.locator('#stH')).toHaveText('Saved to send', { timeout: 10000 });
   expect((await state(a)).outbox[0].msg.url).toContain('#letter=');
   await actionBtn(a, 'Share link instead').click();
@@ -160,9 +160,9 @@ test('a rejected push (bad key) falls back to the share sheet', async ({ browser
   await A.ctx.unroute(RELAY + '/**');
   await A.ctx.route(RELAY + '/**', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.fulfill({ status: 401, headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, body: '{"ok":false}' }));
   await a.evaluate((c) => { const s = MP.state; s.push = { mySub: { endpoint: 'https://web.push.apple.com/fake-A' }, partnerSub: { endpoint: 'https://web.push.apple.com/fake-B', keys: {} }, relay: { url: c.split(' ')[0], key: c.split(' ')[1] } }; MP.state = s; MP.save(); }, RELAY_CODE);
-  await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next'); await a.click('#s3Send');
-  await expect(actionBtn(a, 'Send to Amazing Jan')).toBeVisible({ timeout: 10000 });
-  await actionBtn(a, 'Send to Amazing Jan').click();
+  await writePromise(a, 'fallback'); await a.click('#s1Next'); await stamp(a, 'A'); await a.click('#s2Next');
+  await expect(actionBtn(a, 'Share with Amazing Jan')).toBeVisible({ timeout: 10000 });
+  await actionBtn(a, 'Share with Amazing Jan').click();
   await expect.poll(() => a.evaluate(() => window.__shared.length)).toBe(1);
   expect((await state(a)).outbox).toEqual([]);
   await A.ctx.close();

@@ -241,29 +241,31 @@ addEventListener('pagehide',autosave);document.addEventListener('visibilitychang
 function go(n){
  step=n;const N=state.names;
  document.querySelectorAll('#ed .step').forEach(s=>s.classList.toggle('on',+s.dataset.s===n));
- [...$('dots').children].forEach((d,i)=>{d.classList.toggle('on',i===n-1);d.style.display=onlyMine&&i!==n-1?'none':''});
+ [...$('dots').children].forEach((d,i)=>{d.classList.toggle('on',i===n-1);d.style.display=i!==n-1&&(fromLetter||i!==(draft.side==='a'?1:2))&&!(i===0&&!fromLetter)?'none':''});
  $('edBack').style.visibility=n>1&&!fromLetter?'visible':'hidden';
  $('edTitle').textContent=n===1?(draft.isNew?'A new promise':'Edit promise'):`${n===2?N.a:N.b} seals`;
  $('edHint').textContent=n===1?'Then you and I each leave our mark ♥':n===2?'Leave a little of you on this one ♥':'Two seals, and it’s ours forever ♥';
- $('s3Send').textContent=`Send to ${N.b.split(' ').pop()} 💌`;
- $('s3Send').style.display=onlyMine?'none':'';
- $('s2Next').textContent=onlyMine?(hasMark(draft,'b')?'Seal forever ♥':'Seal & send 💌'):hasMark(draft,'b')?'Seal forever ♥':'Next ♥';
- $('s3Next').textContent=onlyMine&&!hasMark(draft,'a')?'Seal & send 💌':'Seal forever ♥';
- if(n===1){pads.A.prewarm();pads.B.prewarm()}
+ $('s3Send').textContent='Later';
+ const done=k=>hasMark(draft,k)?'Seal it ♥':'Seal & send 💌';
+ $('s2Next').textContent=done('b');$('s3Next').textContent=done('a');
+ if(n===1)pads[draft.side.toUpperCase()].prewarm();
  if(n>1){const K=n===2?'A':'B';$('q'+n).textContent='“'+draft.text+'”';pads[K].reset();requestAnimationFrame(()=>pads[K].size())}
  autosave();
 }
 function setWho(w){draft.who=w;[...$('whoSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w))}
 function openEditor(p,opts={}){
- const N=state.names;onlyMine=!!opts.onlyMine;fromLetter=!!opts.fromLetter;
+ const N=state.names;fromLetter=!!opts.fromLetter;
+ /* each phone only ever seals its owner's side; a promise already carrying it just needs sending */
+ const side=opts.side||state.me||'a';
+ if(p&&hasMark(p,side)&&!hasMark(p,other(side))){sendForSeal(p);return}
  draft=p?{...p}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),kept:false,who:state.me||'a',text:'',note:'',isNew:true};
  $('whoSeg').innerHTML=[['a',N.a],['b',N.b]].map(([v,t])=>`<button type="button" data-w="${v}">${esc(t)}</button>`).join('');
  const sv=readDraft();let restored=false;
  if(sv&&(p?sv.id===p.id:sv.isNew)){draft={...draft,id:p?draft.id:sv.id,created:p?draft.created:sv.created,who:sv.who,text:sv.text,note:sv.note};restored=!p}
+ draft.side=side;
  setWho(draft.who||'both');$('ptext').value=draft.text;count();
  show($('ed'));if(restored)toast('Your draft is back ♥');
- if(opts.side)go(opts.side==='a'?2:3);
- else go(p&&p.text?(!hasMark(p,'a')?2:!hasMark(p,'b')?3:1):1);
+ go(opts.side||(p&&p.text&&hasMark(p,other(side)))?(side==='a'?2:3):1);
 }
 $('whoSeg').onclick=e=>{const b=e.target.closest('button');if(b){setWho(b.dataset.w);autosave()}};
 function readStep1(){const t=$('ptext').value.trim();if(!t){$('ptext').focus();$('ptext').animate?.([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240});return false}draft.text=t;return true}
@@ -274,20 +276,27 @@ function upsert(d){
 }
 function finish(after){
  const {p,nowSealed}=upsert(draft);draft=null;closeOverlay($('ed'));
- if(nowSealed){ceremony(p,{notify:fromLetter});return} // the stage covers home; closeStage renders it
+ if(nowSealed){ceremony(p,{notify:true});return} // the other one of us hears about it // the stage covers home; closeStage renders it
  render();if(after==='send')sendForSeal(p);
 }
 $('edClose').onclick=()=>closeOverlay($('ed'));
 $('edBack').onclick=()=>go(step===3&&!hasMark(draft,'a')?2:1);
 $('s1Save').onclick=()=>{if(readStep1())finish()};
-$('s1Next').onclick=()=>{if(readStep1())go(!hasMark(draft,'a')?2:!hasMark(draft,'b')?3:2)};
+$('s1Next').onclick=()=>{if(readStep1())go(draft.side==='a'?2:3)};
 $('s2Later').onclick=()=>finish();
 const nudge=el=>el.animate?.([{transform:'scale(1.02)'},{transform:'none'}],{duration:220});
-$('s2Next').onclick=()=>{if(!pads.A.has())return nudge($('wrapA'));draft.mA=pads.A.recipe();delete draft.sigA;
- if(hasMark(draft,'b'))finish();else if(onlyMine)finish('send');else go(3)};
-$('s3Next').onclick=()=>{if(!pads.B.has())return nudge($('wrapB'));draft.mB=pads.B.recipe();delete draft.sigB;
- if(hasMark(draft,'a'))finish();else if(onlyMine)finish('send');else go(2)};
-$('s3Send').onclick=()=>finish('send');
+/* my mark goes on; if it completes the pair, ask once before sealing for good, otherwise send it across */
+let pending=null;
+function sealMine(k){
+ const K=k.toUpperCase();if(!pads[K].has())return nudge($('wrap'+K));
+ if(hasMark(draft,other(k))){pending=k;$('scText').textContent='“'+draft.text+'”';show($('sc'));return}
+ commitMark(k);finish('send');
+}
+function commitMark(k){draft['m'+k.toUpperCase()]=pads[k.toUpperCase()].recipe();delete draft['sig'+k.toUpperCase()]}
+$('s2Next').onclick=()=>sealMine('a');
+$('s3Next').onclick=()=>sealMine('b');
+$('s3Send').onclick=()=>finish();
+$('scYes').onclick=()=>{if(!pending||!draft)return;const k=pending;pending=null;closeOverlay($('sc'));commitMark(k);finish()};
 
 $('addBtn').onclick=()=>{if(!stack.length)openEditor(null)};
 
@@ -340,8 +349,8 @@ const addLinkHandler=(name,fn)=>{linkHandlers[name]=fn};
 function sendForSeal(p){
  const me=state.me||'a',to=state.names[other(me)],tk=openStage(`Send it to ${to}`,`My seal is on. Once ${to} adds the other, it’s ours forever.`);
  makeEnv(p,'closed');
- const fallback=[[`Send to ${to} 💌`,'gold',()=>shareLetter(p,'sign')],['Later','ghost',closeStage]];
- if(!paired()){actions(fallback);return}
+ const fallback=[[`Share with ${to} 💌`,'gold',()=>shareLetter(p,'sign')],['Later','ghost',closeStage]];
+ if(!paired()){$('stP').textContent=`My seal is on. Our phones aren’t paired yet, so ${to} can’t be notified. Share it as a link instead.`;actions(fallback);return}
  actions([['Sending…','gold',()=>{}],['Later','ghost',closeStage]]);
  Sync.send({title:`💌 ${state.names[me]} sent you a promise to seal`,body:`“${p.text.slice(0,90)}”`,url:linkFor(p),tag:'p-'+p.id}).then(r=>{
   if(tk!==stageTok)return;
