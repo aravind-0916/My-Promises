@@ -1,13 +1,20 @@
-const C='my-promises-v11';
+const C='my-promises-v12';
 importScripts('sw-files.js'); // self.PRECACHE: every file the app needs offline
 const FILES=self.PRECACHE;
-const CACHE_HOSTS=[location.host,'fonts.googleapis.com','fonts.gstatic.com'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));self.skipWaiting()});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
+const FONT_HOSTS=['fonts.googleapis.com','fonts.gstatic.com'];
+/* Updates: a new version installs in the background and then WAITS, so nobody loses a half-stamped promise.
+ * The app shows "A new version is ready ♥ · Refresh"; tapping it posts {type:'SKIP_WAITING'}.
+ * The very first install has nothing to replace, so it activates at once. */
+self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>{if(!self.registration.active)return self.skipWaiting()}))});
+self.addEventListener('message',e=>{if(e.data&&e.data.type==='SKIP_WAITING')self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+/* Network-first for this site's own files (offline: the cache). Cross-origin requests (the push relay, anything else)
+ * are never intercepted; only the Google Fonts files are cached so the handwriting still shows offline. */
 self.addEventListener('fetch',e=>{
- const u=new URL(e.request.url);
- if(e.request.method!=='GET'||!CACHE_HOSTS.includes(u.host))return; // relay calls go straight to the network
- e.respondWith(fetch(e.request).then(r=>{if(r.ok){const cp=r.clone();caches.open(C).then(c=>c.put(e.request,cp))}return r}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||caches.match('index.html'))));
+ const r=e.request;if(r.method!=='GET')return;
+ const u=new URL(r.url),same=u.origin===self.location.origin;
+ if(!same&&!FONT_HOSTS.includes(u.hostname))return;
+ e.respondWith(fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r,{ignoreSearch:same}).then(x=>x||(same&&r.mode==='navigate'?caches.match('index.html'):x)||Response.error())));
 });
 
 /* ---- Web Push ---- */

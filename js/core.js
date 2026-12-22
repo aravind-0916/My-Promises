@@ -65,7 +65,6 @@ const SOUND_OFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" str
 const drawSound=()=>{const m=!!window.SFX?.muted;for(const id of['soundBtn','stSound']){$(id).innerHTML=m?SOUND_OFF:SOUND_ON;$(id).setAttribute('aria-label',m?'Sound off':'Sound on')}};
 const toggleSound=()=>{if(window.SFX){SFX.setMuted(!SFX.muted);drawSound();if(!SFX.muted)sfx('chime')}};
 $('soundBtn').onclick=toggleSound;$('stSound').onclick=toggleSound;
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.dataset.quiet)sfx('tap')},true);
 
 
 /* ---------- overlay manager ----------

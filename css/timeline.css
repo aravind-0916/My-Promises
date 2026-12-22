@@ -1,1 +1,27 @@
-/* timeline */
+/* Memories timeline sheet #tl (owner: home · js/timeline.js) */
+#tl{min-height:calc(var(--vh,100dvh)*.94);padding-top:0}
+#tl .tl-head{position:sticky;top:0;z-index:2;margin:0 -18px;padding:10px 18px 4px;background:#221a1d;border-bottom:1px solid transparent}
+#tl .shead{margin-bottom:4px}
+#tl .shead .round{width:44px;height:44px;min-height:44px}
+#tl h2:focus{outline:none}
+#tl h2:focus-visible{outline:2px solid var(--champ);outline-offset:3px;border-radius:6px}
+.tl-list{padding-bottom:8px}
+.tl-month{margin-top:14px}
+.tl-mh{font-family:var(--serif);font-style:italic;font-size:1.25rem;color:var(--champ);margin:0 0 10px;padding-left:2px}
+/* rail + dot are drawn inside each row (rows use content-visibility, which clips anything outside their box) */
+.tl-items{list-style:none;margin:0;padding:0}
+.tl-items li{position:relative;padding:0 0 12px 20px;content-visibility:auto;contain-intrinsic-size:auto 108px}
+.tl-items li::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:1px;background:rgba(245,227,195,.16)}
+.tl-items li::before{content:'';position:absolute;z-index:1;left:0;top:30px;width:9px;height:9px;border-radius:50%;background:#eec3aa}
+.tl-item{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;width:100%;min-height:72px;padding:10px 12px;border-radius:20px;text-align:left;font-weight:400;background:linear-gradient(160deg,#2a1d21,#1d1417);border:1px solid var(--line);color:var(--ink);contain:layout paint}
+.tl-thumb{display:block;width:84px;min-height:58px;line-height:0}
+.tl-thumb>*{width:100%!important}
+.tl-meta{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tl-text{font-family:var(--hand);font-size:1.375rem;line-height:1.08;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl-date{font-size:.75rem;color:var(--muted);letter-spacing:.04em}
+.tl-kept{align-self:flex-start;font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:999px;color:#9be3bd;border:1px solid rgba(155,227,189,.35);background:rgba(46,158,107,.15)}
+.tl-note{font-size:.8125rem;font-style:italic;color:#d9c3bb;overflow-wrap:anywhere}
+.tl-item.is-kept{border-color:rgba(238,195,170,.3)}
+.tl-empty{text-align:center;padding:48px 16px;color:var(--muted)}
+.tl-empty .tl-eico{font-size:2.6rem}
+.tl-empty h3{font-size:1.625rem;color:var(--champ);margin:10px 0 6px;font-style:italic}

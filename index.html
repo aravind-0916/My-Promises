@@ -15,18 +15,35 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="css/sheets.css">
-<link rel="stylesheet" href="css/editor.css">
-<link rel="stylesheet" href="css/settings.css">
-<link rel="stylesheet" href="css/stage.css">
-<link rel="stylesheet" href="css/motion.css">
-<link rel="stylesheet" href="css/timeline.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700&display=swap" rel="stylesheet">
-<script src="sound.js"></script>
-<script src="envelope.js"></script>
+<meta name="color-scheme" content="dark">
+<!-- iOS launch images (Home Screen app), made by startup/generate.js -->
+<link rel="apple-touch-startup-image" href="startup/launch-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1242x2208.png" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="startup/launch-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<!-- self-hosted fonts (fonts/, latin subset, variable 600–700); the two used above the fold are preloaded -->
+<link rel="preload" href="fonts/playfair-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/playfair-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- non-critical CSS: never blocks first paint (media=print, switched to all on load by the head script below);
+     until every file has loaded, html:not(.cssok) hides everything except the inline-styled home/splash -->
+<link rel="stylesheet" href="css/sheets.css" media="print" data-lazy>
+<link rel="stylesheet" href="css/editor.css" media="print" data-lazy>
+<link rel="stylesheet" href="css/settings.css" media="print" data-lazy>
+<link rel="stylesheet" href="css/stage.css" media="print" data-lazy>
+<link rel="stylesheet" href="css/motion.css" media="print" data-lazy>
+<link rel="stylesheet" href="css/timeline.css" media="print" data-lazy>
+<script src="js/splash.js" defer></script>
+<script src="sound.js" defer></script>
+<script src="envelope.js" defer></script>
 <style>
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:600 700;font-display:swap;src:url(fonts/playfair-latin.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-style:italic;font-weight:600 700;font-display:swap;src:url(fonts/playfair-italic-latin.woff2) format('woff2')}
+@font-face{font-family:Caveat;font-style:normal;font-weight:600 700;font-display:swap;src:url(fonts/caveat-latin.woff2) format('woff2')}
+html:not(.cssok) body>:not(main):not(#splash):not(#dust):not(#balloons):not(.fab):not([data-critical]){display:none!important}
 :root{color-scheme:dark;
  --bg:#0f0b0d;--panel:#1a1215;--line:rgba(245,227,195,.13);--ink:#f7ede8;--muted:#b9a39c;
  --gold:linear-gradient(135deg,#f7e4c2 0%,#eec3aa 50%,#cf8f84 100%);--goldInk:#2a1712;--champ:#f5e3c3;--rose:#ff7aa2;
@@ -45,9 +62,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .gold{background:var(--gold);color:var(--goldInk);box-shadow:0 10px 30px rgba(238,195,170,.25),inset 0 1px 0 rgba(255,255,255,.6)}
 .ghost{background:rgba(245,227,195,.08);color:var(--champ);border:1px solid var(--line)}
 .round{width:46px;height:46px;padding:0;display:grid;place-items:center}
-.dust{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
-.dust i{position:absolute;width:3px;height:3px;border-radius:50%;background:#f3d9b0;box-shadow:0 0 6px #f3d9b0;opacity:0;animation:twinkle linear infinite;will-change:transform,opacity}
+/* dust: compositor-only (transform/opacity) CSS animations; the glow is a radial gradient painted once per dot
+   (no box-shadow, no will-change). Paused and hidden while an overlay is open (html.lock) or the splash shows. */
+.dust{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;contain:strict}
+.dust i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(closest-side,#f3d9b0 0,#f3d9b0 22%,rgba(243,217,176,.35) 40%,rgba(243,217,176,0));opacity:0;animation:twinkle linear infinite}
 @keyframes twinkle{0%{transform:translate3d(0,0,0);opacity:0}15%{opacity:.7}85%{opacity:.5}100%{transform:translate3d(var(--dx),-60px,0);opacity:0}}
+html.lock .dust,html.splash .dust{visibility:hidden}
+html.lock .dust i,html.splash .dust i{animation-play-state:paused}
 .toast{position:fixed;z-index:90;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:#2a1f23;border:1px solid var(--line);color:var(--champ);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:600;transition:.3s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .burst{position:fixed;z-index:95;pointer-events:none;font-size:20px;line-height:1;will-change:transform,opacity}
@@ -56,6 +77,19 @@ html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none;touch-acti
 input,textarea,select{font-size:16px!important}
 </style>
 <script>
+/* startup (owner: startup), runs before first paint:
+   1. splash decision: html.splash on the first launch of the session (not when opening an app link, not with reduced motion); js/splash.js draws it
+   2. ?debug=1 loads js/debug.js (FPS / long tasks / dropped frames overlay); nothing is loaded otherwise
+   3. non-critical CSS (link[data-lazy]) switches from media=print to all once loaded; html.cssok when every file is in */
+(function(){var d=document.documentElement,seen=false;
+ try{seen=sessionStorage.getItem('mpSplash')==='1'||/^#[a-z]+=/i.test(location.hash);sessionStorage.setItem('mpSplash','1')}catch(e){}
+ if(!seen&&!matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('splash');
+ if(/[?&]debug=1(&|$)/.test(location.search)){var s=document.createElement('script');s.src='js/debug.js';s.async=true;document.head.appendChild(s)}
+ var L=document.querySelectorAll('link[data-lazy]'),n=L.length,ok=function(){d.classList.add('cssok')},one=function(){if(--n<=0)ok()};
+ if(!n)ok();
+ Array.prototype.forEach.call(L,function(l){var on=function(){l.media='all';one()};if(l.sheet)on();else{l.addEventListener('load',on);l.addEventListener('error',one)}});
+ setTimeout(ok,4000); // never leave the app hidden if a stylesheet hangs
+})();
 /* lock the page: block pinch-zoom (iOS ignores user-scalable=no) and multi-finger pans */
 (function(){var o={passive:false};
  ['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,function(e){e.preventDefault()},o)});
@@ -68,41 +102,31 @@ input,textarea,select{font-size:16px!important}
 <!-- AREA:splash (owner: startup) -->
 <!-- ================= SPLASH ================= -->
 <style>
-#splash{position:fixed;inset:0;z-index:100;background:#0b0709;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .6s ease;cursor:pointer}
+/* an overlay above home (home renders underneath); shown only with html.splash (decided in <head>), drawn by js/splash.js */
+#splash{position:fixed;inset:0;z-index:100;background:#0f0b0d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .6s ease;cursor:pointer;contain:strict}
+html.splash #splash{display:flex}
 #splash.out{opacity:0;pointer-events:none}
-#ascii{margin:0;font:11px/1 ui-monospace,Menlo,monospace;background:linear-gradient(180deg,#f7e4c2,#e7a99a 60%,#c0606e);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:pre;contain:layout paint}
-#stitle{font-family:var(--serif);font-style:italic;font-size:38px;color:var(--champ);min-height:46px;margin:0}
+#ascii{display:block;max-width:92vw;height:auto}
+#stitle{font-family:var(--serif);font-style:italic;font-weight:600;font-size:38px;line-height:46px;height:46px;color:var(--champ);margin:0;white-space:nowrap;contain:layout paint}
 #sskip{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8a6f68}
+/* Settings ▸ Launch splash (section appended to #stMount by js/splash.js) */
+.spSet{margin-top:26px}
+.spSet .lab{margin-top:0}
+.spPrev{display:flex;justify-content:center;padding:10px;border-radius:16px;background:#0f0b0d;border:1px solid var(--line)}
+.spPrev canvas{display:block;max-width:100%;height:auto}
+.spPick{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:999px;min-height:44px;padding:4px 14px;font-weight:700;line-height:1.2;cursor:pointer}
+.spPick:focus-within{outline:2px solid var(--champ);outline-offset:3px}
+.spFile{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
+.spSet button:disabled{opacity:.45}
 </style>
-<div id="splash" aria-hidden="true"><pre id="ascii"></pre><p id="stitle"></p><span id="sskip">Tap to skip</span></div>
-<script>
-{
-const sp=document.getElementById('splash');let seen=false;
-try{seen=sessionStorage.getItem('mpSplash')==='1'||location.hash.startsWith('#letter=');sessionStorage.setItem('mpSplash','1')}catch(e){}
-if(seen||matchMedia('(prefers-reduced-motion: reduce)').matches){sp.remove()}else{
-const pre=document.getElementById('ascii'),ttl=document.getElementById('stitle'),RAMP=' .:-=+*#%@',NAME='My promises';
-const cols=Math.max(28,Math.min(64,Math.floor(Math.min(innerWidth,520)*0.9/6.6))),rows=Math.round(cols*0.52);
-const seed=new Float32Array(cols*rows);for(let i=0;i<seed.length;i++)seed[i]=Math.random();
-const t0=performance.now(),DUR=2200;let done=false,last=0;
-const frame=now=>{if(done)return;
- if(now-last>=32){last=now;const t=Math.max(0,(now-t0)/1000),build=Math.min(1,t/.9),beat=1+0.09*Math.max(0,Math.sin(t*7.5))**8+0.035*Math.sin(t*3.2);let out='';
-  for(let r=0;r<rows;r++){const y=(1.45-(r+.5)/rows*3)/beat,y3=y*y*y;for(let c=0;c<cols;c++){const x=((c+.5)/cols*3.2-1.6)/beat,a=x*x+y*y-1,f=a*a*a-x*x*y3;let b=f<0?Math.min(1,Math.sqrt(-f)*2.2+.15):0;if(b&&seed[r*cols+c]>build*1.15)b=0;out+=RAMP[(b*9.99)|0]}out+='\n'}
-  pre.textContent=out;ttl.textContent=NAME.slice(0,Math.max(0,Math.floor((t-.7)*14)))}
- if(now-t0>DUR)end();else requestAnimationFrame(frame)};
-const end=()=>{if(done)return;done=true;ttl.textContent=NAME;sp.classList.add('out');setTimeout(()=>sp.remove(),650)};
-sp.addEventListener('click',end);requestAnimationFrame(frame)}
-}
-</script>
+<div id="splash" aria-hidden="true"><canvas id="ascii"></canvas><p id="stitle"></p><span id="sskip">Tap to skip</span></div>
 
 <div class="dust" id="dust" aria-hidden="true"></div>
 <!-- AREA:balloons (owner: visuals) -->
 <style>
-#balloons{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
-.bal{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;will-change:transform;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.bal svg{display:block;width:100%;height:auto;overflow:visible}
-/* let taps fall through empty parts of the page to the balloons behind */
-main{pointer-events:none}
-main button,main .stat,main .reminder,main .item,main .banner,main input{pointer-events:auto}
+/* one canvas behind the page; taps are hit-tested in js/balloons.js (document pointerdown), so the layer never takes events */
+#balloons{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+#balloons canvas{display:block;width:100%;height:100%}
 </style>
 <div id="balloons" aria-hidden="true"></div>
 
@@ -110,59 +134,65 @@ main button,main .stat,main .reminder,main .item,main .banner,main input{pointer
 <!-- ================= HOME ================= -->
 <style>
 main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 10px) 18px calc(120px + env(safe-area-inset-bottom))}
-.top{display:flex;justify-content:space-between;align-items:center}
+.top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .top .round{background:rgba(245,227,195,.08);border:1px solid var(--line);color:var(--champ)}
-.brand{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--muted);letter-spacing:.02em}
+.top-l,.top-r{display:flex;gap:8px}
+.brand{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--serif);font-style:italic;font-size:.9375rem;color:var(--muted);letter-spacing:.02em;white-space:nowrap;pointer-events:none}
 .hero{text-align:center;padding:18px 0 26px}
-.crest{width:96px;height:96px;margin:0 auto 10px}
-.crest svg{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 24px rgba(238,150,140,.35));animation:float 5s ease-in-out infinite}
+/* crest: the soft glow is a static pre-painted layer; only the SVG's transform animates (no live drop-shadow repaint) */
+.crest{position:relative;width:96px;height:96px;margin:0 auto 10px}
+.crest::before{content:'';position:absolute;left:-14px;right:-14px;top:0;bottom:-22px;border-radius:50%;background:radial-gradient(closest-side,rgba(238,150,140,.30),rgba(238,150,140,.12) 55%,rgba(238,150,140,0));pointer-events:none}
+.crest svg{position:relative;width:100%;height:100%;display:block;animation:float 5s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-6px) rotate(-2deg)}}
-.hero h1{font-size:44px;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:4px}
-.names{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:6px;font-family:var(--hand);font-size:28px;line-height:1;color:var(--ink);flex-wrap:wrap}
-.names button{background:none;padding:0 2px;min-height:36px;font:inherit;color:inherit}
-.names .hb{color:var(--rose);display:inline-block;animation:thump 1.6s ease-in-out infinite;font-size:20px}
+.hero h1{font-size:2.75rem;background:var(--gold);-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:4px}
+.names{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:6px;font-family:var(--hand);font-size:1.75rem;line-height:1;color:var(--ink);flex-wrap:wrap}
+.names button{background:none;padding:0 4px;min-height:44px;font:inherit;color:inherit}
+.names .hb{color:var(--rose);display:inline-block;animation:thump 1.6s ease-in-out infinite;font-size:1.25rem}
 @keyframes thump{0%,40%,100%{transform:scale(1)}20%{transform:scale(1.3)}}
-.days{font-size:13px;color:var(--muted);margin-top:8px;letter-spacing:.04em}
-.days b{color:var(--champ);font-size:15px}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 22px}
-.stat{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:20px;padding:12px 6px;text-align:center;font-size:12px;color:var(--muted);letter-spacing:.04em}
-.stat b{display:block;font-family:var(--serif);font-size:28px;line-height:1.1;color:var(--champ)}
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:rgba(255,255,255,.04);border:1px solid var(--line);padding:4px;border-radius:999px;margin:18px 0 16px}
-.seg button{min-height:38px;padding:0 4px;font-size:13px;background:transparent;color:var(--muted);white-space:nowrap;font-weight:600}
-.seg button[aria-pressed=true]{background:var(--gold);color:var(--goldInk)}
-.banner{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(135deg,rgba(255,122,162,.16),rgba(238,195,170,.1));border:1px solid rgba(255,122,162,.3);border-radius:20px;padding:12px 14px;margin-bottom:14px;color:var(--ink);font-weight:600;font-size:14px;min-height:56px}
-.banner .ico{font-size:22px}
+.days{font-size:.8125rem;color:var(--muted);margin-top:8px;letter-spacing:.04em}
+.days b{color:var(--champ);font-size:.9375rem}
+.banner{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:linear-gradient(135deg,rgba(255,122,162,.16),rgba(238,195,170,.1));border:1px solid rgba(255,122,162,.3);border-radius:20px;padding:12px 14px;margin-bottom:14px;color:var(--ink);font-weight:600;font-size:.875rem;min-height:56px}
+.banner .ico{font-size:1.375rem}
 .reminder{border-radius:24px;padding:16px 18px;margin-bottom:16px;background:radial-gradient(120% 140% at 0% 0%,#6d1532 0%,#3a1220 55%,#22121a 100%);border:1px solid rgba(255,122,162,.25)}
-.reminder small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#f3bfc9}
-.reminder p{font-family:var(--hand);font-size:28px;line-height:1.1;margin:4px 0 0;overflow-wrap:anywhere;color:#fff2f4}
-.item{position:relative;display:block;width:100%;text-align:left;border-radius:24px;margin-bottom:14px;padding:0;min-height:0;font-weight:400;background:none;color:inherit;content-visibility:auto;contain-intrinsic-size:auto 150px}
+.reminder small{font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase;color:#f3bfc9}
+.reminder p{font-family:var(--hand);font-size:1.75rem;line-height:1.1;margin:4px 0 0;overflow-wrap:anywhere;color:#fff2f4}
+/* cards: content-visibility skips off-screen work; the card's own shadow lives on .item so paint containment never clips it */
+.item{position:relative;display:block;width:100%;text-align:left;border-radius:24px;margin-bottom:14px;padding:0;min-height:0;font-weight:400;background:none;color:inherit;content-visibility:auto;contain-intrinsic-size:auto 150px;-webkit-touch-callout:none;transition:transform var(--t-fast,120ms) ease-out}
+.item.d{box-shadow:0 12px 26px rgba(0,0,0,.32)}
+.item.pressing{transform:scale(.965);transition:transform 450ms cubic-bezier(.3,.6,.4,1)}
 .item.pop{animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.92);opacity:0}}
 .sealedCard{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center;padding:14px;border-radius:24px;background:linear-gradient(160deg,#2a1d21,#1a1215);border:1px solid var(--line)}
 .sealedCard .thumb{width:112px}
 .sealedCard .thumb>*{width:100%!important}
-.sc-meta small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#e9c2a6}
-.sc-meta p{font-family:var(--hand);font-size:24px;line-height:1.08;margin:3px 0 6px;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.chips{display:flex;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.sc-meta small{font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;color:#e9c2a6}
+.sc-meta p{font-family:var(--hand);font-size:1.5rem;line-height:1.08;margin:3px 0 6px;color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.chips{display:flex;gap:6px;flex-wrap:wrap;font-size:.75rem;color:var(--muted)}
 .chip{padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .chip.kept{color:#9be3bd;border-color:rgba(155,227,189,.35);background:rgba(46,158,107,.15)}
-.draftCard{padding:16px;border-radius:24px;background:var(--paper);color:var(--pInk);box-shadow:0 14px 30px rgba(0,0,0,.35);background-image:repeating-linear-gradient(0deg,transparent 0 27px,rgba(234,217,198,.55) 27px 28px)}
-.draftCard small{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a0614f;font-weight:700}
-.draftCard p{font-family:var(--hand);font-size:28px;line-height:1.08;margin:4px 0 10px;overflow-wrap:anywhere}
+.draftCard{padding:16px;border-radius:24px;background:var(--paper);color:var(--pInk);background-image:repeating-linear-gradient(0deg,transparent 0 27px,rgba(234,217,198,.55) 27px 28px)}
+.draftCard small{font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;color:#8a4a3a;font-weight:700}
+.draftCard p{font-family:var(--hand);font-size:1.75rem;line-height:1.08;margin:4px 0 10px;overflow-wrap:anywhere}
 .slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.slot{height:84px;border-radius:16px;border:2px dashed #e3c9b6;display:grid;place-items:center;text-align:center;font-size:12px;color:var(--pMuted);font-weight:600;padding:4px}
+.slot{min-height:84px;border-radius:16px;border:2px dashed #e3c9b6;display:grid;place-items:center;text-align:center;font-size:.75rem;color:#735650;font-weight:600;padding:4px;overflow-wrap:anywhere}
 .slot img{max-width:100%;max-height:76px;display:block}
-.slot.me{border-color:var(--rose);color:#b3123f;background:rgba(255,122,162,.08)}
+.slot.me{border-color:var(--rose);color:#a8103b;background:rgba(255,122,162,.08)}
 .empty{text-align:center;padding:30px 12px;color:var(--muted)}
-.empty h3{font-size:26px;color:var(--champ);margin:8px 0 6px;font-style:italic}
-.fab{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));min-height:58px;padding:0 30px;font-size:17px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.empty h3{font-size:1.625rem;color:var(--champ);margin:8px 0 6px;font-style:italic}
+.fab{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));min-height:58px;padding:0 30px;font-size:1.0625rem;display:flex;align-items:center;gap:8px;white-space:nowrap;max-width:calc(100vw - 32px)}
 .fab:active{transform:translateX(-50%) scale(.95)}
+.cmenu .cm-q{font-family:var(--hand);font-weight:700;font-size:1.625rem;line-height:1.1;text-align:center;color:var(--champ);margin:2px 8px 14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cm-acts{display:grid;gap:10px}
+.cm-acts button{min-height:52px;font-size:1rem}
+.cm-acts .cm-danger{color:#ffb3c4;border-color:rgba(255,122,162,.35)}
+.cm-acts .cm-cancel{background:transparent;margin-top:4px}
 </style>
 <main id="home">
  <div class="top">
-  <button class="round" id="soundBtn" aria-label="Sound on"></button>
-  <span class="brand">est. with love</span>
-  <button class="round" id="setBtn" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="top-l"><button class="round" id="soundBtn" aria-label="Sound on"></button></div>
+  <span class="brand" aria-hidden="true">est. with love</span>
+  <div class="top-r"><button type="button" class="round" id="memBtn" aria-label="Memories" aria-haspopup="dialog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+  <button class="round" id="setBtn" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
  </div>
  <header class="hero">
   <div class="crest" aria-hidden="true"><svg viewBox="0 0 120 120">
@@ -180,35 +210,53 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
  <div id="today"></div>
  <section id="list" aria-live="polite"></section>
 </main>
-<button class="fab gold" id="addBtn"><span style="font-size:20px">✎</span> Write a promise</button>
+<button class="fab gold" id="addBtn" aria-haspopup="dialog"><span style="font-size:1.25rem" aria-hidden="true">✎</span> Write a promise</button>
+<!-- card menu (long-press / right-click / Shift+F10 on a card) -->
+<div class="sheet cmenu" id="cm" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+ <div class="grab"></div>
+ <h2 class="cm-q" id="cmTitle"></h2>
+ <div class="cm-acts">
+  <button type="button" class="ghost" id="cmEdit">Edit draft</button>
+  <button type="button" class="ghost" id="cmShare">Share</button>
+  <button type="button" class="ghost cm-danger" id="cmTear">Tear up</button>
+  <button type="button" class="ghost cm-cancel" data-close>Cancel</button>
+ </div>
+</div>
+<!-- memories timeline (owner: home · js/timeline.js, css/timeline.css) -->
+<div class="sheet tl" id="tl" role="dialog" aria-modal="true" aria-labelledby="tlTitle">
+ <div class="tl-head"><div class="grab"></div>
+ <div class="shead"><span class="round hid" aria-hidden="true"></span><h2 id="tlTitle" tabindex="-1">Memories</h2><button type="button" class="round" data-close aria-label="Close memories">✕</button></div></div>
+ <div class="tl-list" id="tlList"></div>
+</div>
 
 <!-- ================= SHEETS ================= -->
 <!-- AREA:shell (owner: integration) -->
 <div class="veil" id="veil" aria-hidden="true"></div>
 
 <!-- AREA:editor (owner: editor) -->
-<form class="sheet" id="ed" novalidate aria-labelledby="edTitle">
+<form class="sheet" id="ed" novalidate role="dialog" aria-modal="true" aria-labelledby="edTitle">
  <div class="grab"></div>
- <div class="shead"><button type="button" class="round" id="edBack" aria-label="Back">‹</button><h2 id="edTitle">A new promise</h2><button type="button" class="round" id="edClose" aria-label="Close">✕</button></div>
- <div class="dots" id="dots"><i></i><i></i><i></i></div>
+ <div class="shead"><button type="button" class="round" id="edBack" aria-label="Back">‹</button><h2 id="edTitle" tabindex="-1">A new promise</h2><button type="button" class="round" id="edClose" aria-label="Close editor">✕</button></div>
+ <div class="dots" id="dots" role="img" aria-label="Step 1 of 3"><i></i><i></i><i></i></div>
  <section class="step" data-s="1">
-  <span class="lab">Who is promising</span>
-  <div class="opts" id="whoSeg"></div>
+  <span class="lab" id="whoLab">Who is promising</span>
+  <div class="opts" id="whoSeg" role="group" aria-labelledby="whoLab"></div>
   <label class="lab" for="ptext">The promise</label>
-  <textarea class="field" id="ptext" maxlength="280" placeholder="to always share the last bite of dessert"></textarea>
-  <label class="lab" for="pnote">A little note <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+  <textarea class="field" id="ptext" maxlength="280" placeholder="to always share the last bite of dessert" aria-describedby="pcount"></textarea>
+  <div class="pmeta"><span class="restored" id="edRestored" hidden>Restored your unsaved promise · <button type="button" class="linkish" id="edDiscard">Discard</button></span><span class="count" id="pcount" aria-live="polite">0 / 280</span></div>
+  <label class="lab" for="pnote">A little note <span class="opt">(optional)</span></label>
   <input class="field" id="pnote" maxlength="160" placeholder="made on our evening walk">
   <div class="row"><button type="button" class="ghost" id="s1Save">Save draft</button><button type="button" class="gold" id="s1Next">Seal it ♥</button></div>
  </section>
  <section class="step" data-s="2">
   <p class="quote" id="q2"></p>
-  <div class="paper" id="wrapA" style="--ink2:#1f4fbf"><canvas id="cA"></canvas><p class="ph" id="phA"></p><button type="button" class="inkpad" id="inkA" aria-label="Ink pad"><span></span><small>INK PAD</small></button></div>
+  <div class="paper" id="wrapA" style="--ink2:#1f4fbf"><canvas id="cA" tabindex="0" role="button" aria-label="Paper"></canvas><p class="ph" id="phA" aria-live="polite"></p><button type="button" class="inkpad" id="inkA" aria-label="Ink pad"><span></span><small aria-hidden="true">INK PAD</small></button></div>
   <div class="tools"><button type="button" class="ghost" data-redo="A">Redo</button></div>
   <div class="row"><button type="button" class="ghost" id="s2Later">Later</button><button type="button" class="gold" id="s2Next">Next ♥</button></div>
  </section>
  <section class="step" data-s="3">
   <p class="quote" id="q3"></p>
-  <div class="paper" id="wrapB" style="--ink2:#d6245e"><canvas id="cB"></canvas><p class="ph" id="phB"></p><button type="button" class="inkpad" id="inkB" aria-label="Ink pad"><span></span><small>INK PAD</small></button></div>
+  <div class="paper" id="wrapB" style="--ink2:#d6245e"><canvas id="cB" tabindex="0" role="button" aria-label="Paper"></canvas><p class="ph" id="phB" aria-live="polite"></p><button type="button" class="inkpad" id="inkB" aria-label="Ink pad"><span></span><small aria-hidden="true">INK PAD</small></button></div>
   <div class="tools"><button type="button" class="ghost" data-redo="B">Redo</button></div>
   <div class="row"><button type="button" class="ghost" id="s3Send">Send to her 💌</button><button type="button" class="gold" id="s3Next">Seal forever ♥</button></div>
  </section>
@@ -218,25 +266,48 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
 <!-- AREA:settings (owner: settings; the Notifications block is owned by push) -->
 <form class="sheet" id="st" aria-labelledby="stTitle">
  <div class="grab"></div>
- <div class="shead"><button type="button" class="round hid" tabindex="-1">‹</button><h2 id="stTitle">Settings</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
+ <div class="shead"><button type="button" class="round hid" tabindex="-1" aria-hidden="true">‹</button><h2 id="stTitle" tabindex="-1">Settings</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
  <div class="grid2"><div><label class="lab" for="na">His name</label><input class="field" id="na" maxlength="24" autocomplete="off"></div><div><label class="lab" for="nb">Her name</label><input class="field" id="nb" maxlength="24" autocomplete="off"></div></div>
  <div class="grid2"><div><label class="lab" for="sa">His seal</label><input class="field" id="sa" maxlength="8" autocomplete="off" style="color:#8fb0ff;font-weight:800;text-transform:uppercase"></div><div><label class="lab" for="sb">Her seal</label><input class="field" id="sb" maxlength="8" autocomplete="off" style="color:#ff8fb3;font-weight:800;text-transform:uppercase"></div></div>
- <label class="lab" for="since">Together since</label><input class="field" id="since" type="date">
- <span class="lab">This phone belongs to</span><div class="opts" id="meSeg" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+ <label class="lab" for="since">Together since</label><div class="st-date"><input class="field" id="since" type="date"></div>
+ <span class="lab" id="meLab">This phone belongs to</span><div class="opts" id="meSeg" role="group" aria-labelledby="meLab" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+ <section class="st-wax" aria-labelledby="waxLab">
+  <h3 class="lab" id="waxLab">Wax seal</h3>
+  <div class="waxPrev" id="waxPrev" role="img" aria-label="Seal preview"></div>
+  <fieldset class="waxSw" id="waxSw"><legend class="st-sr">Wax colour</legend>
+   <label class="sw"><input type="radio" name="wax" value="crimson"><i class="dot w-crimson" aria-hidden="true"></i><span>Crimson</span></label>
+   <label class="sw"><input type="radio" name="wax" value="rosegold"><i class="dot w-rosegold" aria-hidden="true"></i><span>Rose gold</span></label>
+   <label class="sw"><input type="radio" name="wax" value="navy"><i class="dot w-navy" aria-hidden="true"></i><span>Navy</span></label>
+   <label class="sw"><input type="radio" name="wax" value="emerald"><i class="dot w-emerald" aria-hidden="true"></i><span>Emerald</span></label>
+  </fieldset>
+  <span class="lab" id="monoLab">Monogram letters</span>
+  <div class="monoRow" role="group" aria-labelledby="monoLab"><input class="field" id="monoA" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="His monogram letters"><span class="monoH" aria-hidden="true">♥</span><input class="field" id="monoB" maxlength="2" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Her monogram letters"></div>
+  <p class="hint st-hintL" id="monoHint">One or two letters each. They are pressed into the wax.</p>
+ </section>
  <div class="row"><button type="submit" class="gold">Save</button></div>
  <span class="lab" style="margin-top:26px">Open a letter you received</span>
- <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
+ <div class="row" style="margin-top:0"><input class="field" id="letterIn" placeholder="Paste the letter link" aria-label="Letter link" autocomplete="off"><button type="button" class="ghost" id="letterGo" style="flex:0 0 auto">Open</button></div>
  <!-- AREA:push-settings (owner: push) -->
  <span class="lab" style="margin-top:26px">Notifications</span>
- <p class="pushState" id="pushState"></p>
+ <p class="pushState" id="pushState" aria-live="polite"></p>
  <div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair with partner</button></div>
+ <div id="unpairBox" hidden><div class="mpRow"><button type="button" class="ghost mpDanger" id="unpairBtn">Unpair</button></div>
+  <div class="mpConfirm" id="unpairAsk" role="group" aria-labelledby="unpairQ" hidden><p id="unpairQ"></p><div class="grid2"><button type="button" class="ghost" id="unpairNo">Keep pairing</button><button type="button" class="ghost mpDanger" id="unpairYes">Unpair</button></div></div></div>
+ <span class="lab">Reminders</span>
+ <label class="mpTgl" for="remDaily"><span>Daily love reminder</span><input type="checkbox" id="remDaily" role="switch"></label>
+ <div class="mpTime"><label for="remTime">Time (India, IST)</label><select class="field" id="remTime"></select></div>
+ <label class="mpTgl" for="remAnniv"><span>Anniversary reminder</span><input type="checkbox" id="remAnniv" role="switch"></label>
+ <p class="pushState" id="remNote" aria-live="polite"></p>
  <div class="row" style="margin-top:8px"><input class="field" id="pairIn" placeholder="Paste a pairing link" autocomplete="off"><button type="button" class="ghost" id="pairGo" style="flex:0 0 auto">Pair</button></div>
  <div class="row" style="margin-top:8px"><input class="field" id="relayIn" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false" ><button type="button" class="ghost" id="relaySave" style="flex:0 0 auto">Save</button></div>
  <div id="stMount"></div><!-- modules append their own settings sections here, in load order -->
  <!-- /AREA:push-settings -->
- <span class="lab" style="margin-top:26px">Backup</span>
- <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost" style="display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer">Restore<input type="file" id="rsIn" accept="application/json,.json" hidden></label></div>
- <p class="hint" id="bkNote">Your promises live on this phone. Keep a backup in iCloud Drive.</p>
+ <section class="st-bk" aria-labelledby="bkLab">
+ <h3 class="lab" id="bkLab" style="margin-top:26px">Backup</h3>
+ <div class="grid2"><button type="button" class="ghost" id="bkBtn">Save backup</button><label class="ghost rsLab" id="rsLab">Restore<input type="file" id="rsIn" accept="application/json,.json" class="st-sr" aria-label="Restore from a backup file"></label></div>
+ <p class="hint" id="bkNote" role="status">Your promises live on this phone. Keep a backup in iCloud Drive.</p>
+ <button type="button" class="st-link" id="obAgain">Show the welcome tour again</button>
+ </section>
 </form>
 
 <!-- AREA:stage (owner: stage) -->
@@ -247,12 +318,32 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
  <p class="hint" id="dlHint">This removes it for good.</p>
  <div class="row"><button type="button" class="ghost" data-close>Keep it</button><button type="button" class="gold" id="dlYes" style="background:linear-gradient(135deg,#ff8fa8,#d6245e);color:#fff">Tear it up</button></div>
 </div>
+<form class="sheet" id="mo" role="dialog" aria-modal="true" aria-labelledby="moTitle" novalidate>
+ <div class="grab"></div>
+ <div class="shead"><button type="button" class="round hid" tabindex="-1" aria-hidden="true">‹</button><h2 id="moTitle">Kept ♥</h2><button type="button" class="round" data-close aria-label="Close">✕</button></div>
+ <p class="hint moLead">Keep a little note or a photo of this moment. It stays on this phone.</p>
+ <label class="lab" for="moNote">A short note <span class="moCount" id="moCount" aria-live="polite">0/140</span></label>
+ <textarea class="field" id="moNote" maxlength="140" rows="2" placeholder="we finally did it, on the beach at sunset"></textarea>
+ <span class="lab">A photo <span style="text-transform:none;letter-spacing:0">(optional)</span></span>
+ <div class="moPhoto"><img id="moImg" alt="Photo of the moment" hidden><p class="moBusy" id="moBusy" hidden>Preparing the photo…</p>
+  <div class="grid2"><label class="ghost moPick" id="moPickL"><span id="moPickT">Add a photo</span><input type="file" id="moFile" accept="image/*" class="moFile"></label><button type="button" class="ghost" id="moDel" hidden>Remove photo</button></div></div>
+ <div class="row"><button type="button" class="ghost" id="moSkip">Not now</button><button type="submit" class="gold" id="moSave">Save moment</button></div>
+</form>
+<div class="sheet" id="rx" role="dialog" aria-modal="true" aria-labelledby="rxTitle">
+ <div class="grab"></div>
+ <h2 id="rxTitle" style="font-size:26px;text-align:center;color:var(--champ)">Send a little love</h2>
+ <p class="hint" id="rxTo"></p>
+ <div class="rxRow"><button type="button" data-rx="heart" aria-label="Send a heart"><span aria-hidden="true">❤️</span><small>Heart</small></button><button type="button" data-rx="hug" aria-label="Send a hug"><span aria-hidden="true">🤗</span><small>Hug</small></button><button type="button" data-rx="kiss" aria-label="Send a kiss"><span aria-hidden="true">💋</span><small>Kiss</small></button></div>
+ <div class="row"><button type="button" class="ghost" data-close>Cancel</button></div>
+</div>
+<div class="undoBar" id="undoBar" aria-hidden="true"><span id="undoMsg" role="status" aria-live="polite"></span><button type="button" id="undoBtn">Undo</button></div>
 
 <!-- ================= STAGE: envelope ceremony / viewer / received letter ================= -->
-<div id="stage" role="dialog" aria-modal="true" aria-label="Promise envelope">
+<div id="stage" role="dialog" aria-modal="true" aria-labelledby="stH" aria-describedby="stP">
  <div class="stop"><button class="round" id="stBack" aria-label="Close">‹</button><button class="round" id="stSound" aria-label="Sound"></button></div>
- <div class="stitle"><h2 id="stH"></h2><div class="orn">♥</div><p id="stP"></p></div>
+ <div class="stitle"><h2 id="stH" tabindex="-1"></h2><div class="orn" aria-hidden="true">♥</div><p id="stP"></p></div>
  <div class="estage"><div class="ehost" id="ehost"></div><div class="tapHint" id="tapHint"></div></div>
+ <div class="moCard" id="moCard" hidden></div>
  <div class="sact" id="sact"></div>
  <div class="lockline"><svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M2 5V4a3.5 3.5 0 0 1 7 0v1h.5A1.5 1.5 0 0 1 11 6.5v5A1.5 1.5 0 0 1 9.5 13h-8A1.5 1.5 0 0 1 0 11.5v-5A1.5 1.5 0 0 1 1.5 5H2zm1.5 0h4V4a2 2 0 0 0-4 0v1z"/></svg>One relationship. One promise.</div>
 </div>
@@ -260,20 +351,21 @@ main{position:relative;z-index:1;max-width:620px;margin:0 auto;padding:calc(env(
 <div class="toast" id="toast"></div>
 
 <!-- AREA:scripts (owner: integration) -->
-<script src="js/core.js"></script>
-<script src="js/marks.js"></script>
-<script src="js/letters.js"></script>
-<script src="js/balloons.js"></script>
-<script src="js/motion.js"></script>
-<script src="js/home.js"></script>
-<script src="js/timeline.js"></script>
-<script src="js/editor.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/moments.js"></script>
-<script src="js/postcard.js"></script>
-<script src="js/push.js"></script>
-<script src="js/settings.js"></script>
-<script src="js/onboarding.js"></script>
-<script src="js/boot.js"></script>
+<!-- every script is `defer`: same execution order as before (head ones first: splash, sound, envelope), after parsing, never blocking first paint -->
+<script src="js/core.js" defer></script>
+<script src="js/marks.js" defer></script>
+<script src="js/letters.js" defer></script>
+<script src="js/balloons.js" defer></script>
+<script src="js/motion.js" defer></script>
+<script src="js/home.js" defer></script>
+<script src="js/timeline.js" defer></script>
+<script src="js/editor.js" defer></script>
+<script src="js/stage.js" defer></script>
+<script src="js/moments.js" defer></script>
+<script src="js/postcard.js" defer></script>
+<script src="js/push.js" defer></script>
+<script src="js/settings.js" defer></script>
+<script src="js/onboarding.js" defer></script>
+<script src="js/boot.js" defer></script>
 </body>
 </html>

@@ -1,1 +1,30 @@
-/* motion */
+/* My promises · motion (owner: motion). Timing tokens, press-in states, drag helpers. See js/motion.js (MP.motion). */
+/* timing tokens: --t-fast/--t-med/--t-slow match MP.T in js/core.js ({fast:120,med:200,slow:320}).
+ * --spring is MP.motion's press spring (stiffness 520, damping 20, mass 1) as a linear() easing over --t-spring;
+ * Safari < 17.2 has no linear(), so it falls back to an overshooting cubic-bezier over --t-slow. */
+:root{--t-fast:120ms;--t-med:200ms;--t-slow:320ms;
+ --ease-out:cubic-bezier(.2,.8,.2,1);--ease-in-out:cubic-bezier(.45,0,.2,1);
+ --spring:cubic-bezier(.3,1.6,.6,1);--t-spring:var(--t-slow)}
+@supports (transition-timing-function:linear(0,1)){:root{
+ --spring:linear(0, 0.082, 0.255, 0.472, 0.691, 0.884, 1.036, 1.138, 1.193, 1.207, 1.191, 1.156, 1.112, 1.066, 1.026, 0.994, 0.972, 0.96, 0.957, 0.96, 0.967, 0.976, 0.986, 0.994, 1.001, 1.006, 1.008, 1.009, 1.008, 1.007, 1.005, 1.003, 1.001, 1, 1);
+ --t-spring:560ms}}
+
+/* ---- press-in ("haptic feel without haptics") ----
+ * Pressables scale with the independent `scale` property, so it composes with any transform they already have
+ * (the FAB is centred with translateX(-50%), cards may animate transform). Press in fast, settle back with the spring.
+ * The legacy `button:active{transform:scale(.95)}` (index.html) is neutralised so the two never stack;
+ * `html …` selectors are one notch more specific than the inline rules they replace. */
+html button,html [role=button],html [data-press],html label.ghost{transition:transform .14s cubic-bezier(.3,1.6,.6,1),scale var(--t-spring) var(--spring),background-color var(--t-med) ease,color var(--t-med) ease,opacity var(--t-med) ease}
+html .item{transition:transform var(--t-fast) ease-out,scale var(--t-spring) var(--spring)}
+html button:active{transform:none}
+html .fab:active{transform:translateX(-50%)}
+html button:active,html [role=button]:active,html [data-press]:active,html label.ghost:active{scale:.96;transition:transform var(--t-fast) var(--ease-out),scale var(--t-fast) var(--ease-out),background-color var(--t-med) ease,color var(--t-med) ease,opacity var(--t-med) ease}
+html button:disabled:active,html.mp-drag button:active,html.mp-drag [data-press]:active{scale:1}
+
+/* ---- gestures ---- */
+/* while a sheet or the stage follows the finger: no text selection, no stray callouts */
+html.mp-drag,html.mp-drag *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* a wider, invisible grab zone around the 5 px handle (44 px tall target) */
+.sheet .grab{position:relative}
+.sheet .grab::before{content:'';position:absolute;left:-40px;right:-40px;top:-14px;bottom:-14px}
+@media (prefers-reduced-motion:reduce){html button:active,html [role=button]:active,html [data-press]:active,html label.ghost:active{scale:.98}}

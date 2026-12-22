@@ -33,3 +33,41 @@
 .env-letter .ltr{background:none;box-shadow:none;padding:1cqw 1cqw 0}
 .env-letter .ltr .lmark img,.env-letter .ltr .lmark .blank{height:22cqw}
 .fallbackEnv{width:100%;aspect-ratio:1.45;border-radius:12px;background:linear-gradient(160deg,#f7d9d0,#e2a596);display:grid;place-items:center;font-size:34px}
+#stage{contain:layout paint}
+#stH:focus{outline:none}
+/* secondary viewer actions: 3 or 4 compact pills in one row (Share, Postcard, Send a ♥, Tear up) */
+.sact .duo.n3{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sact .duo.n4{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sact .duo.n3 button,.sact .duo.n4 button{padding:0 4px;font-size:14px;min-height:48px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* tear-up undo snackbar: above the FAB and the safe area; only the Undo button takes taps */
+.undoBar{position:fixed;z-index:26;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:4px 4px 4px 18px;border-radius:999px;background:#2a1f23;border:1px solid rgba(245,227,195,.22);color:var(--champ);font-size:15px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;visibility:hidden;transform:translate3d(-50%,16px,0);transition:transform var(--t-med,200ms) ease,opacity var(--t-med,200ms) ease,visibility 0s linear var(--t-med,200ms)}
+.undoBar.on{opacity:1;visibility:visible;transform:translate3d(-50%,0,0);transition:transform var(--t-med,200ms) cubic-bezier(.2,.9,.25,1),opacity var(--t-med,200ms) ease}
+.undoBar button{pointer-events:auto;min-height:44px;min-width:72px;padding:0 18px;background:var(--gold);color:var(--goldInk);font-size:15px}
+/* kept moment: the card in the viewer and the sheet */
+.moCard{width:100%;max-width:520px;margin-top:10px}
+.moCard[hidden]{display:none}
+.moCard button{width:100%;display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 14px 6px 6px;border-radius:18px;background:rgba(245,227,195,.07);border:1px solid rgba(245,227,195,.16);color:var(--champ);font-weight:500;text-align:left}
+.moCard .moAdd{justify-content:center;padding:0 14px;font-weight:600;font-size:15px}
+.moCard .moPh{flex:0 0 auto;width:60px;height:60px;border-radius:12px;overflow:hidden;background:rgba(245,227,195,.08);display:grid;place-items:center;font-size:22px}
+.moCard .moPh img{width:100%;height:100%;object-fit:cover;display:block}
+.moCard .moTx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3}
+.moCard .moTx small{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#d9b48a;font-weight:700}
+.moCard .moTx span{font-family:var(--hand);font-size:22px;line-height:1.1;color:#fbeee4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.moLead{margin-top:0}
+.moCount{float:right;text-transform:none;letter-spacing:0;font-weight:500}
+#moNote{resize:none;min-height:72px}
+.moPhoto img{display:block;width:100%;max-height:min(46vh,360px);object-fit:contain;border-radius:16px;background:#0f0b0d;margin-bottom:10px}
+.moPhoto img[hidden],.moPhoto [hidden]{display:none}
+.moBusy{font-size:13px;color:var(--muted);text-align:center;margin:0 0 8px}
+.moPick{position:relative;display:flex;align-items:center;justify-content:center;border-radius:999px;min-height:44px;font-weight:700;cursor:pointer;overflow:hidden}
+.moPick:focus-within{outline:2px solid var(--champ);outline-offset:3px}
+.moFile{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+#mo .grid2:has(#moDel[hidden]){grid-template-columns:1fr}
+/* reaction picker */
+.rxRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+.rxRow button{min-height:96px;border-radius:22px;background:rgba(245,227,195,.07);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px;color:var(--champ)}
+.rxRow button span{font-size:40px;line-height:1}
+.rxRow button small{font-size:13px;font-weight:600;color:var(--muted)}
+/* postcard book (settings section) */
+.pcSec .pcBook{width:100%;min-height:48px;line-height:1.25;padding:8px 18px}
+.pcSec .pcBook[disabled]{opacity:.55}

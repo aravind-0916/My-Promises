@@ -4,6 +4,18 @@ compatibility_date = "2024-11-01"
 
 [vars]
 ALLOWED_ORIGIN = "https://aravind-0916.github.io"
+# SEND_PER_MIN = "30"   # optional: /send requests per minute per IP (best-effort, per isolate)
+
+# Reminders: a KV namespace bound as COUPLES (create it once: Workers & Pages > KV > Create namespace).
+# Replace the id with yours (the id is not a secret). Without this binding /send still works; /register answers 501.
+[[kv_namespaces]]
+binding = "COUPLES"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Daily love reminder + anniversary: every 30 minutes (48 runs/day, 1 KV list per run).
+[triggers]
+crons = ["*/30 * * * *"]
 
 # Secrets (set in the Cloudflare dashboard, never in this file):
-#   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY
+#   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY (one key or comma-separated keys),
+#   optional APP_KEY_PREVIOUS (still accepted while you rotate the key)
