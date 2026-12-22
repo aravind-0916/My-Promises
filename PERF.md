@@ -30,7 +30,7 @@ node tests/perf/measure.js http://localhost:4173/index.html webkit after
 |---|---|---|---|---|
 | Splash | 60 → 58.9 | 16.8 → 33.3 | 0 → 2 | 0 → 0 |
 | Balloons | 60 → 60 | 16.8 → 16.8 | 0 → 0 | 0 → 0 |
-| Sheet open | 54.9 → 55.1 | 66.6 → 66.6 | 4 → 4 | 64 → 0 |
+| Sheet open | 54.9 → 55.1 | 66.6 → 66.6 | 4 → 4 | 64 → 0 to 57 |
 | Stamp | 57.9 → 58.7 | 33.4 → 33.4 | 4 → 3 | 0 → 0 |
 | Ceremony | 54.6 → 53 | 200 → 100 | 14 → 18 | 180 → **89** |
 | Open envelope | 58.6 → 57.9 | 50 → 50 | 2 → 3 | 50 → 0 |
@@ -50,6 +50,7 @@ Headless WebKit on Linux draws in software, so compare the two columns; do not r
 | List scroll (40) | 17.7 → 16.6 | 237 → 204 |
 
 ## Known gaps
+* **Sheet open at x4:** varies between runs. One run had no long task; the QA pass measured 53 to 57 ms, over the 50 ms target.
 * **Ceremony at x4:** one ~90 ms task remains while the envelope is built.
 * **List scroll at x4:** slightly more dropped frames than before. Not yet investigated.
 * **Splash and balloons in software WebKit:** canvas drawing costs more there than the old DOM version did in the worst frame.
