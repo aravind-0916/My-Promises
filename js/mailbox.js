@@ -5,7 +5,7 @@
  * js/sync.js starts it and owns the relay address, subscriptions and notifications. */
 (function () {
   'use strict';
-  const KEY = 'mpMailbox.v1', POLL = 8000, BACKOFF = 60000, BATCH = 40, BATCH_BYTES = 60000;
+  const KEY = 'mpMailbox.v1', POLL = 8000, BACKOFF = 15000, OFF = 60000, REFRESH = 20 * 864e5, BATCH = 40, BATCH_BYTES = 60000;
   const MP = () => window.MP;
   const S = () => MP().state;
   const te = new TextEncoder(), td = new TextDecoder();
@@ -17,7 +17,7 @@
   const print = (s) => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
 
   /* ---------- this install's own bookkeeping (kept out of backups: it must never be copied to another phone) ---------- */
-  const fresh = (dev) => ({ dev: dev || hex(crypto.getRandomValues(new Uint8Array(12))), box: '', cur: 0, up: {}, devs: [], peer: false });
+  const fresh = (dev) => ({ dev: dev || hex(crypto.getRandomValues(new Uint8Array(12))), box: '', cur: 0, up: {}, full: 0, devs: [], peer: false });
   let m;
   try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && /^[0-9a-f]{24}$/.test(o.dev)) m = { ...fresh(o.dev), ...o }; } catch (e) {}
   if (!m) m = fresh();
@@ -72,7 +72,7 @@
       if (!o || o.v !== 1 || (o.f !== 'a' && o.f !== 'b')) continue;
       if (o.me) {
         if (typeof o.dev === 'string' && !m.devs.includes(o.dev)) { m.devs = [...m.devs, o.dev].slice(-20); m.up = {}; } // a phone we have not met: give it the whole book
-        if (o.f !== me) { m.peer = true; T.onPeer(o); }
+        if (o.f !== me) { const met = !m.peer; m.peer = true; T.onPeer(o, met); }
         continue;
       }
       if (typeof o.id !== 'string') continue;
@@ -112,6 +112,7 @@
       const old = m.box; m = { ...fresh(m.dev), box: k.box }; keep();
       if (old) T.api('/sync/leave', { box: old, dev: m.dev });
     }
+    if (Date.now() - m.full > REFRESH) { m.up = {}; m.full = Date.now(); } // rows live 30 days: renew them, so a phone that stayed away longer still gets everything
     const first = m.cur === 0;
     let todo = changes(), more = true;
     while (more || todo.length) {
@@ -120,9 +121,11 @@
       const r = await T.api('/sync', { box: k.box, dev: m.dev, since: m.cur, items: batch.map((c) => ({ id: c.hid, data: c.data })) });
       if (S().couple !== couple) { again = true; return true; } // re-paired meanwhile: start over with the new mailbox
       if (!r.ok || !Array.isArray(r.j.items)) { failedAt = Date.now(); setStatus(r.status === 404 || r.status === 501 ? 'off' : r.status === 401 ? 'key' : 'error'); return false; }
-      for (const c of batch) m.up[c.id] = c.h;
       const got = [];
       for (const i of r.j.items) { try { got.push(await open(k, i.id, i.data)); } catch (e) { /* not for us, or damaged: skip it */ } }
+      if (S().couple !== couple) { again = true; return true; }
+      if (S().trash) return false; // torn up while this was on its way: collect it again once Undo is over
+      for (const c of batch) m.up[c.id] = c.h;
       m.cur = Number(r.j.cursor) || m.cur; more = !!r.j.more;
       apply(got, first); keep();
       if (!todo.length && !more) todo = got.length ? changes() : [];
@@ -146,12 +149,12 @@
   function start(hooks) {
     T = hooks;
     MP().on('saved', soon);
-    setInterval(() => { if (!document.hidden && navigator.onLine !== false && T.ready() && Date.now() - failedAt > BACKOFF) sync(); }, POLL);
+    setInterval(() => { if (!document.hidden && navigator.onLine !== false && T.ready() && Date.now() - failedAt > (status === 'error' ? BACKOFF : OFF)) sync(); }, POLL);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
     addEventListener('online', () => sync());
     addEventListener('pageshow', (e) => { if (e.persisted) sync(); });
   }
   /* unpaired: forget the box and delete what this phone stored in it */
   function leave() { const old = m.box; m = fresh(m.dev); keep(); setStatus(''); return old && T ? T.api('/sync/leave', { box: old, dev: m.dev }) : Promise.resolve(); }
-  window.Mailbox = { start, sync, leave, linked: () => !!(m.peer && T && T.ready()), get status() { return status; } };
+  window.Mailbox = { start, sync, leave, linked: () => !!(m.peer && T && T.ready()), get status() { return status; }, crypt: { sha, hex, seal, open } };
 })();

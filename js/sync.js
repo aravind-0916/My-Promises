@@ -32,12 +32,12 @@
   const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('no service worker')), 8000))]);
 
   /* ---------- relay calls ---------- */
-  async function api(path, body) {
-    if (!hasRelay()) return { ok: false, status: 0, j: {} };
+  const api = (path, body) => (hasRelay() ? call(path, body, P().relay) : Promise.resolve({ ok: false, status: 0, j: {} }));
+  async function call(path, body, relay = { url: RELAY_URL }) { // without a key only for invitations: a new phone has none yet
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     const t = ctl && setTimeout(() => ctl.abort(), 15000);
     try {
-      const r = await fetch(P().relay.url + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': P().relay.key }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined });
+      const r = await fetch(relay.url + path, { method: 'POST', headers: { 'content-type': 'application/json', ...(relay.key ? { 'x-app-key': relay.key } : {}) }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined });
       const j = await r.json().catch(() => ({}));
       return { ok: r.ok && j.ok !== false, status: r.status, j };
     } catch (e) { return { ok: false, status: 0, j: {} }; } finally { if (t) clearTimeout(t); }
@@ -53,7 +53,7 @@
   function markGone() {
     if (P().partnerGone) return;
     P().partnerGone = true; save(); drawStatus();
-    toast(`${nameOf(other(me()))}'s phone stopped receiving. Open Settings and tap Re-pair`);
+    toast(`${nameOf(other(me()))}'s phone stopped receiving. A new code in Settings brings us back ♥`);
   }
 
   /* ---------- retry queue (state.outbox) ---------- */
@@ -108,13 +108,14 @@
   const validSub = (s) => !!(s && typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint));
   const linked = () => Mailbox.linked();
   /* the other phone's own row in the mailbox: always its current subscription */
-  function onPeer(o) {
+  function onPeer(o, met) {
     const p = P(), cur = p.partnerSub && p.partnerSub.endpoint, mine = p.mySub && p.mySub.endpoint;
     if (!S().since && /^\d{4}-\d\d-\d\d$/.test(o.since || '')) S().since = o.since;
     if (validSub(o.s) && o.s.endpoint !== mine && (o.s.endpoint !== cur || p.partnerGone)) {
+      if (p.partnerGone) met = true;
       p.partnerSub = o.s; delete p.partnerGone;
-      toast(`Paired with ${nameOf(o.f)} ✓`);
     }
+    if (met) toast(`Paired with ${nameOf(o.f)} ✓`);
     p.announced = true; // they read our subscription from the mailbox too
     save(); MP().render(); drawStatus();
   }
@@ -179,11 +180,13 @@
   const trimUrl = (u) => String(u || '').replace(/\/+$/, '');
   const replied = new Map();
   function applyPair(o, { silent } = {}) {
-    if (!o || !validSub(o.s) || (o.w !== 'a' && o.w !== 'b')) return false;
+    const c = o && typeof o.c === 'string' && /^[A-Za-z0-9_-]{22,64}$/.test(o.c) ? o.c : '';
+    if (!o || (o.w !== 'a' && o.w !== 'b') || !(validSub(o.s) || (!o.s && c))) return false; // no subscription: notifications are off there, the mailbox still pairs us
     const p = P();
-    if (p.mySub && p.mySub.endpoint === o.s.endpoint) { if (!silent) toast('That link is for the other phone, not this one'); return true; }
-    const same = !!(p.partnerSub && p.partnerSub.endpoint === o.s.endpoint) && !p.partnerGone && S().me === other(o.w);
-    p.partnerSub = o.s; delete p.partnerGone;
+    if (o.s ? p.mySub && p.mySub.endpoint === o.s.endpoint : c === S().couple && o.w === me() && !linked()) { if (!silent) toast('That link is for the other phone, not this one'); return true; }
+    const same = (o.s ? !!(p.partnerSub && p.partnerSub.endpoint === o.s.endpoint) && !p.partnerGone : c === S().couple && linked()) && S().me === other(o.w);
+    if (o.s) { p.partnerSub = o.s; delete p.partnerGone; }
+    else if (c !== S().couple) { delete p.partnerSub; delete p.partnerGone; }
     S().me = other(o.w);
 
     // relay: learn it once; afterwards a link may only replace the key for the SAME url (key rotation)
@@ -193,13 +196,12 @@
     else if (r && trimUrl(p.relay.url) === r.url && p.relay.key !== r.key) { p.relay = r; rotated = true; }
 
     // couple id: an invitation replaces ours; two crossing replies both settle on the smaller one
-    const c = typeof o.c === 'string' && /^[A-Za-z0-9_-]{22,64}$/.test(o.c) ? o.c : '';
-    if (c && c !== S().couple && (!S().couple || !o.b || c < S().couple)) S().couple = c;
+    if (c && c !== S().couple && (!S().couple || !o.b || c < S().couple)) { S().couple = c; Invite.cancelSent(); } // codes I gave out would lead to the old mailbox
     const apart = !!c && c !== S().couple; // we kept ours: they have to hear it
 
     // do they already hold our current subscription?
     const theyHaveUs = !!(o.k && p.mySub && tail(p.mySub) === o.k);
-    if (theyHaveUs && !apart) p.announced = true;
+    if (!o.s || (theyHaveUs && !apart)) p.announced = true;
     else if (o.k || !o.b || apart) {
       const last = replied.get(o.s.endpoint) || 0;
       if (Date.now() - last > 60000) p.announced = false;
@@ -207,7 +209,6 @@
     save(); MP().render(); drawStatus();
     if (!silent) toast(same && !rotated ? `Already paired with ${nameOf(o.w)} ✓` : `Paired with ${nameOf(o.w)} ✓`);
     if (p.mySub && !p.announced) { replied.set(o.s.endpoint, Date.now()); announce(); } // now, not after the mailbox: they are waiting for this
-    else if (!p.mySub && !silent) setTimeout(() => toast('Now let me reach you: notifications, in Settings ♥'), 2500);
     Mailbox.sync(); flush();
     return true;
   }
@@ -218,15 +219,13 @@
     delete p.partnerSub; delete p.partnerGone; delete p.announced; delete p.relayPartner; delete p.hello;
     S().couple = ''; S().outbox = [];
     save(); drawStatus(); MP().render();
+    Invite.withdraw();
     return Mailbox.leave();
   }
 
-  async function shareMine() {
-    const url = pairLink();
-    if (!url) { toast('Let me send you notifications first ♥'); return; }
-    try { if (navigator.share) { await navigator.share({ title: 'Pair with me 💞', text: `💞 ${nameOf(me())} wants to pair notifications`, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(url); toast('Pairing link copied. Paste it in our chat'); } catch (e) { prompt('Copy this link', url); }
-  }
+  /* what the other phone needs to pair with this one; js/invite.js encrypts it before it leaves */
+  const details = () => ({ v: 1, w: me(), s: P().mySub || undefined, r: { url: P().relay.url, key: P().relay.key }, c: ensureCouple() });
+  const inviteReady = () => (!hasRelay() || trimUrl(P().relay.url) !== RELAY_URL ? 'relay' : !P().mySub || (supported() && Notification.permission !== 'granted') ? 'push' : '');
 
   /* ---------- delivery receipts ---------- */
   const find = (id) => (S().list || []).find((q) => q.id === id);
@@ -315,16 +314,20 @@
     if (!slot || slot.querySelector('#pushState')) return;
     slot.innerHTML = `<span class="lab sy-h">Notifications</span>
 <p class="pushState" id="pushState" role="status"></p>
-<div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Pair our phones</button></div>
-<div class="row sy-row"><input class="field" id="pairIn" aria-label="Paste a pairing link" placeholder="Paste a pairing link" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="ghost" id="pairGo">Pair</button></div>
+<div class="grid2"><button type="button" class="ghost" id="pushOn">Enable notifications</button><button type="button" class="gold" id="pairBtn">Show our code</button></div>
+<p class="sy-code" id="codeOut" role="status" hidden><b></b><small></small></p>
+<div class="row sy-row"><input class="field" id="pairIn" aria-label="Our code" placeholder="Our code" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"><button type="button" class="ghost" id="pairGo">Pair</button></div>
 <div class="row sy-row"><input class="field" id="relayIn" aria-label="Relay key" placeholder="Relay key (from the Cloudflare setup)" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" class="ghost" id="relaySave">Save</button></div>
 <div class="row sy-row"><button type="button" class="ghost" id="unpairBtn" hidden>Unpair</button></div>`;
     $('pushOn').onclick = () => enable();
-    $('pairBtn').onclick = shareMine;
-    $('pairGo').onclick = () => {
-      const o = readPair($('pairIn').value);
-      if (!o || !applyPair(o)) { toast('That is not a pairing link'); return; }
-      $('pairIn').value = '';
+    $('pairBtn').onclick = (e) => Invite.showCode(e.currentTarget);
+    $('pairGo').onclick = async () => {
+      const v = $('pairIn').value, old = readPair(v), go = $('pairGo');
+      if (!v.trim()) return;
+      go.disabled = true; go.textContent = '♥';
+      const ok = old ? applyPair(old) : await Invite.use(v);
+      go.disabled = false; go.textContent = 'Pair';
+      if (ok) $('pairIn').value = ''; else if (ok === null || old) toast('That isn’t our code, love ♥');
     };
     $('relaySave').onclick = () => {
       const r = parseRelay($('relayIn').value);
@@ -360,16 +363,17 @@
     else if (Notification.permission === 'denied') t = 'Notifications are blocked. Allow them in iPhone Settings ▸ Notifications ▸ My promises.';
     else if (!p.mySub) t = 'Notifications are off on this phone.';
     else t = 'Notifications are on ✓ ';
-    if (p.partnerSub && p.partnerGone) t += `<br><b>${partner}'s phone stopped receiving.</b> Tap Re-pair and send the link again.`;
-    else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Our phones aren’t paired yet ♥';
+    if (p.partnerSub && p.partnerGone) t += `<br><b>${partner}'s phone stopped receiving.</b> A new code brings us back together ♥`;
+    else if (p.partnerSub || linked()) t += ` <b>Paired with ${partner} ✓</b>`;
+    else if (p.mySub || standalone()) t += ' Our phones aren’t paired yet ♥';
     if (linked()) t += '<br>Our two books stay the same, always ♥';
     else if (p.partnerSub && !p.partnerGone && Mailbox.status === 'ok') t += `<br>Once ${partner} opens the app, our two books become one ♥`;
     if (Mailbox.status === 'key') t += '<br><b>The relay key isn’t accepted.</b> Paste the current one below.';
     if (!hasRelay()) t += ' <br>Relay not set up: paste the relay code below.';
     el.innerHTML = t;
     if ($('pushOn')) $('pushOn').disabled = !supported();
-    if ($('pairBtn')) { $('pairBtn').disabled = !p.mySub; $('pairBtn').textContent = p.partnerSub ? 'Re-pair' : 'Pair our phones'; }
-    if ($('unpairBtn')) $('unpairBtn').hidden = !p.partnerSub;
+    if ($('pairBtn')) $('pairBtn').disabled = !hasRelay();
+    if ($('unpairBtn')) $('unpairBtn').hidden = !p.partnerSub && !linked();
   }
 
 
@@ -380,7 +384,19 @@
 .sy-opt input[type=time]{width:auto;min-height:44px;margin-left:auto}
 .sy-info{margin:0;text-align:center;font-size:13px;line-height:1.5;color:var(--champ,#f5e3c3)}.sy-info:empty{display:none}
 .sy-react{display:flex;justify-content:center;gap:12px;margin-top:6px}.sy-react[hidden]{display:none}
+.sy-code{margin:12px 0 0;text-align:center}.sy-code[hidden]{display:none}.sy-code b{display:block;font:700 34px/1.2 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--champ,#f5e3c3);-webkit-user-select:all;user-select:all}.sy-code small{color:var(--muted,#b9a39c);font-size:13px}
 .sy-react button{width:52px;height:44px;padding:0;font-size:22px;line-height:1}`;
+
+  /* paired, but this phone has not said yes to notifications yet: one tap from home */
+  function offerPush() {
+    const box = $('today');
+    if (!box || box.querySelector('#letMe') || !linked() || P().mySub || !supported() || !standalone() || Notification.permission !== 'default') return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'banner'; b.id = 'letMe';
+    b.innerHTML = '<span class="ico">🔔</span>Let me reach you when I write, love';
+    b.onclick = async () => { await enable(); MP().render(); };
+    box.prepend(b);
+  }
 
   /* ---------- wiring ---------- */
   let started = false;
@@ -405,13 +421,17 @@
     }
     addEventListener('online', () => { flush(); });
     Mailbox.start({ ready: () => hasRelay() && !!S().couple, api, sub: () => P().mySub, onPeer, onOpened, onReact, onStatus: drawStatus });
+    MP().on('render', offerPush);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       flush();
       if (pending) { const r = pending; pending = null; celebrate(r); }
     });
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'subscription') refresh(); });
-    const boot = () => setTimeout(() => refresh().catch(() => {}), 0); // after the app has consumed any link in the address bar
+    const arrived = () => send({ title: `💞 ${nameOf(me())} is here`, body: 'Our two books are one now ♥', url: base(), tag: 'here' });
+    const boot = () => setTimeout(() => {
+      Invite.start({ api, call, ready: inviteReady, notify: arrived, details, applyPair, paired: () => !!(P().partnerSub || linked()), standalone, partner: () => nameOf(other(me())), base }).then(refresh).catch(() => {});
+    }, 0); // after the app has consumed any link in the address bar
     if (document.readyState === 'complete') boot(); else document.addEventListener('DOMContentLoaded', boot, { once: true });
   }
   window.Sync = { supported, enable, paired, linked, hasRelay, send, flush, pairLink, applyPair, unpair, drawStatus, refresh };

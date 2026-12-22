@@ -64,7 +64,7 @@ html.lock .mo-update{display:none}
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Welcome to My promises');
     el.innerHTML = `
 <div class="onb-track">
- <section class="onb-card"><div class="onb-art" aria-hidden="true">💌</div><h2>Our promise book</h2><p>I made this little book for you and me. Let’s write down the promises we make to each other and keep them somewhere lovely.</p><p>Everything stays on our phones.</p></section>
+ <section class="onb-card"><div class="onb-art" aria-hidden="true">💌</div><h2>Our promise book</h2><p>I made this little book for you and me. Let’s write down the promises we make to each other and keep them somewhere lovely.</p><p>It’s only for the two of us.</p></section>
 </div>
 <div class="onb-foot"><button type="button" class="gold onb-next">Start our book ♥</button></div>`;
     document.body.appendChild(el);

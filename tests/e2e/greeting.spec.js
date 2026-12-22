@@ -60,11 +60,11 @@ test('the invitation link makes a new phone hers, and never flips a phone with a
   expect(await page.evaluate(() => MP.state.me)).toBe('a');
 });
 
-test('Settings can send her the invitation', async ({ page }) => {
+test('Settings offers her invitation, but not before this phone is ready (invite.spec.js covers the rest)', async ({ page }) => {
   await boot(page);
   await page.click('#setBtn');
+  await expect(page.locator('#inviteBtn')).toHaveText('Send Amazing Jan the invitation 💌');
   await page.click('#inviteBtn');
-  const shared = await page.evaluate(() => window.__shared[0]);
-  expect(shared.url).toMatch(/\?for=jan$/);
-  expect(shared.text).toContain('My Promises');
+  await expect(page.locator('#inviteNote')).toContainText('Nothing sent yet');
+  expect(await page.evaluate(() => window.__shared.length)).toBe(0);
 });

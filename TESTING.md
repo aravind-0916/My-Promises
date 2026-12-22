@@ -16,6 +16,7 @@ Needs Node 22.13 or newer (`node:sqlite` stands in for D1). The site is served w
 | Worker, service worker (Node) | `tests/worker.test.mjs`, `tests/sw.test.mjs` |
 | Core flows, two-phone push | `tests/e2e/flows.spec.js`, `push.spec.js`, `sync.spec.js` |
 | Two phones through the real Worker code and a real SQLite, every notification lost | `tests/e2e/mailbox.spec.js`, `tests/d1.mjs` |
+| Invitation and short code, from phones that start with nothing | `tests/e2e/invite.spec.js` |
 | Migrations, backup, undo, autosave, layout | `tests/e2e/core.spec.js` |
 | Art determinism, canvas effects | `tests/e2e/art.spec.js`, `fx.spec.js` |
 | Envelope and sound | `tests/e2e/envelope.spec.js` |
@@ -62,8 +63,8 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 19. Turn on Airplane Mode and reopen the app: it looks the same. Turn it off.
 
 ### Two phones
-20. A: ⚙️ → check the relay key is saved → **Enable notifications** → **Pair our phones** → send the link to B.
-21. B: copy the link → open the Home Screen app → ⚙️ → paste under "Paste a pairing link" → **Pair** → **Enable notifications**. A gets "Paired"; tap it.
+20. A: ⚙️ → check the relay key is saved → **Enable notifications**. Then pair with the invitation (step 32), or with the short code:
+21. A: ⚙️ → **Show our code**. B: ⚙️ → type it under "Our code" → **Pair**. Both say "Paired". B taps the 🔔 on the home screen.
 22. A: write and seal a promise → **Send**. B gets a push; tap it, open the envelope, add the seal.
 23. A gets "Sealed forever ♥", and "opened your promise" once B has opened the envelope.
 24. B: open that promise → tap heart, hug or kiss. A gets the push and sees the emoji float.
@@ -77,5 +78,7 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 31. A: tear up a promise B has not sealed: it goes from B's book too. One you both sealed stays in B's book.
 
 ### Invitation
-26. ⚙️ → **Send Amazing Jan the invitation**. On her phone: open the link, then **Share → Add to Home Screen**, open the new icon and check ⚙️ shows the phone as hers.
-27. ⚙️ → **Unpair** (tap twice), then pair again: it works, with no duplicate notifications.
+32. A: ⚙️ → **Send Amazing Jan the invitation** → WhatsApp shows the "My Promises" card.
+33. B: open the link in Safari. Nothing pairs. **Share → Add to Home Screen**, open the new icon: "Paired with Aravi ✓", and the promises appear.
+34. B: tap the 🔔 on the home screen → Allow. A's ⚙️ says "Paired with Amazing Jan ✓".
+35. ⚙️ → **Unpair** (tap twice), then pair again: it works, with no duplicate notifications.

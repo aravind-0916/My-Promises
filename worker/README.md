@@ -6,14 +6,14 @@ Code: `worker.js` (ES module, no dependencies).
 |---|---|---|
 | Secrets | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `APP_KEY` | all pushes |
 | Secret, optional | `APP_KEYS` (comma-separated) | accepting a second key while rotating |
-| D1 database binding | `DB` (database `promises-mailbox`, tables in `schema.sql`) | the shared mailbox that keeps both phones the same |
-| Cron trigger | `17 21 * * *` | deleting mailbox rows older than 30 days |
+| D1 database binding | `DB` (database `promises-mailbox`, tables in `schema.sql`) | the shared mailbox that keeps both phones the same, and invitations |
+| Cron trigger | `17 21 * * *` | deleting mailbox rows older than 30 days and expired invitations |
 
-Secrets are set in the dashboard and never committed. Without `DB` the relay still sends pushes and `/sync` answers 501.
+Secrets are set in the dashboard and never committed. Without `DB` the relay still sends pushes and `/sync` and `/invite` answer 501.
 
 ## Deploy
 
-With a computer: `cd worker && npx wrangler deploy`. For a new account first run `npx wrangler d1 create promises-mailbox`, put its id in `wrangler.toml`, then `npx wrangler d1 execute promises-mailbox --remote --file schema.sql`.
+With a computer: `cd worker && npx wrangler deploy`. For a new account first run `npx wrangler d1 create promises-mailbox`, put its id in `wrangler.toml`, then (also after `schema.sql` changes) `npx wrangler d1 execute promises-mailbox --remote --file schema.sql`.
 
 In the dashboard: **Workers & Pages** → `promises-push` → **Edit code** → select all, paste the whole of `worker.js` → **Deploy**. Bindings, secrets and the cron stay as they are.
 

@@ -18,6 +18,7 @@ Classic scripts, loaded with `defer` in this order. Each new module injects its 
 | `js/fx.js` | `window.Fx`: balloons, dust and bursts on two canvases |
 | `app.js` | Core app and `window.MP`: data model, overlays, editor, stage, links, backup |
 | `js/mailbox.js` | `window.Mailbox`: keeps both phones' books the same through the Worker's encrypted mailbox |
+| `js/invite.js` | `window.Invite`: the invitation's code and the short code typed in Settings |
 | `js/sync.js` | `window.Sync`: push, pairing, retry queue, receipts, reactions |
 | `js/ux.js` | Onboarding, long-press menu, service worker registration and update prompt, offline banner |
 | `js/features.js` | Postcard, PDF book, kept moments, memories timeline, wax/monogram, photo splash settings |
@@ -61,9 +62,10 @@ Known limitation: a promise sealed only with legacy `sigA/sigB` images cannot tr
 ## Link formats
 
 * **Letter:** `#letter=<base64url(JSON)>` with `{v,id,t,n,w,c,z,f,na,nb,sa,sb,A,B}`. Unchanged. `readLetter` validates it.
-* **Pair:** `#pair=<base64url({w, s, r})>`: `w` who the sender is, `s` their push subscription, `r` optional `{url,key}` of the relay.
+* **Invitation:** `?for=jan&c=<16 characters>`. See Pairing by code.
+* **Pair (old, still accepted, and used inside notifications):** `#pair=<base64url({w, s, r})>`: `w` who the sender is, `s` their push subscription, `r` optional `{url,key}` of the relay.
 * * **Reaction / opened receipt:** `#react=` and `#opened=`, handled by `js/sync.js`.
-* The pair payload also carries the couple id `c`.
+* The pair payload also carries the couple id `c`; `s` may be missing when notifications are off there.
 
 Every link goes through `handleUrl()`. On boot and on `hashchange` the hash is removed from the URL **before** handling, so a reload never replays it. Kept notes, photos and reactions are never put in letter links.
 
@@ -87,11 +89,27 @@ A's phone ──POST /sync (encrypted)─▶ Worker ──▶ D1 mailbox ◀─�
 State, not events: each install (`dev`, random) uploads its own latest copy of every promise that carries a seal, and collects every other install's copies in the same box. Anything missed earlier repairs itself on the next round.
 
 * **Keys.** The 128-bit couple id travels only in the pairing link/notification. The phone derives from it the box name, the item ids and the AES-GCM key by hashing. The Worker gets the hashes and ciphertext, never the couple id, so D1 holds nothing readable. (A notification's text does pass through `/send` in the clear, unstored.)
-* **Rows.** One per install and promise, `INSERT OR REPLACE`; the auto-increment `seq` is the cursor. Rows older than 30 days are deleted by a daily cron.
+* **Rows.** One per install and promise, `INSERT OR REPLACE`; the auto-increment `seq` is the cursor. Rows older than 30 days are deleted by a daily cron; a phone in use renews its rows every 20 days, so one that stayed away longer still gets everything.
 * **What travels:** text, seals, sealed date, kept, opened, my reactions, and one `me` row (who, push subscription, "together since"). Kept notes, photos and unsealed drafts never leave the phone.
 * **When:** at once on sealing or sending, 250 ms after any `save()` that changed something shared, on opening, on `online`, and every 8 s while visible. Fingerprints of what was uploaded (`localStorage.mpMailbox.v1`, not in backups) keep quiet rounds empty.
 * **Merging:** seals are only ever added. Kept: latest change wins (`keptT`). Torn up: removes it from the other phone only if that phone has not sealed it. Rounds pause while Undo is showing.
 * **Pairing** is one-link: the `me` row tells each phone the other's current subscription. A phone not seen before makes everyone upload the whole book again. Phones paired before the mailbox existed say hello once by push, and both settle on the smaller couple id.
+
+## Pairing by code (`js/invite.js`)
+
+The pairing details `{w, s, r, c}` (who, notification address, relay address and key, couple id) are encrypted on the phone and stored in D1 (`invites`). A code opens them. `id` and the AES key are both hashes of the code; only `id` and ciphertext reach the Worker.
+
+| | Invitation link | Code in Settings |
+|---|---|---|
+| Code | 16 characters, 96 random bits | 8 characters of 30, about 39 bits |
+| Stretching | none needed | PBKDF2, 1,000,000 rounds |
+| Lives | 7 days; deleted when her app has paired (`/invite/done`) | 15 minutes; deleted when opened |
+
+* `/invite` (store) needs the relay key. `/invite/open` and `/invite/done` do not: a new phone has no key yet, and knowing the code is the proof. Opening is limited to 12 tries per network in 10 minutes, counted in D1 (`tries`, a keyed hash of the network, deleted within a day), on top of the per-minute limit.
+* **Safari never collects.** iOS gives Safari and the Home Screen app separate storage. Only a standalone app calls `/invite/open`. The manifest has no `start_url`, so the icon keeps the invitation's address and the app finds the code there.
+* The app answers its invitation once (`localStorage.mpInvite.v1`), retries when there was no connection, never touches an existing pairing, and keeps any book already on the phone.
+* Unpairing, or pairing into another couple, withdraws codes that are still on their way (repeated until the Worker heard it). A phone never uses up its own code.
+* A short code is weaker by nature: whoever controls the server could, with years of computing, open a copy they kept. The invitation link's code is out of reach of that.
 
 ## Service worker and releases
 

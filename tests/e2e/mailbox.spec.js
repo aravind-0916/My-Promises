@@ -1,50 +1,18 @@
 // Two phones, the real Worker code and a real SQLite behind it. Every notification is lost unless a test says otherwise:
 // the books must still end up the same.
 const { test, expect } = require('@playwright/test');
-const crypto = require('crypto');
 const H = require('./helpers');
+const { RELAY, KEY, subscription, makeServer, fakePush } = require('./server');
 const { boot, state, stamp, writePromise, ceremonyDone, openEnvelope, actionBtn, sealedPromise } = H;
 
-const RELAY = 'https://relay.test', KEY = 'test-app-key-123', COUPLE = '0123456789abcdef'.repeat(2);
-const b64u = (b) => Buffer.from(b).toString('base64url');
-function subscription(tag) {
-  const e = crypto.createECDH('prime256v1'); e.generateKeys();
-  return { endpoint: 'https://web.push.apple.com/fake-' + tag, expirationTime: null, keys: { p256dh: b64u(e.getPublicKey()), auth: b64u(crypto.randomBytes(16)) } };
-}
-async function makeServer() {
-  const [{ default: worker }, { fakeD1 }] = await Promise.all([import('../../worker/worker.js'), import('../d1.mjs')]);
-  const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-  const pub = publicKey.export({ format: 'jwk' });
-  const srv = { gone: [], pushes: [], sync: [], bodies: [], down: false, DB: fakeD1() };
-  const env = { VAPID_PRIVATE_KEY: privateKey.export({ format: 'jwk' }).d, VAPID_PUBLIC_KEY: b64u(Buffer.concat([Buffer.from([4]), Buffer.from(pub.x, 'base64url'), Buffer.from(pub.y, 'base64url')])), VAPID_SUBJECT: 'mailto:test@example.com', APP_KEY: KEY, ALLOWED_ORIGIN: 'http://localhost:4173', DB: srv.DB };
-  globalThis.fetch = async (url) => { srv.pushes.push(String(url)); return new Response('', { status: srv.gone.includes(String(url)) ? 410 : 201 }); }; // Apple says yes, and nobody ever sees it
-  srv.attach = (ctx) => ctx.route(RELAY + '/**', async (route) => {
-    if (srv.down) return route.abort();
-    const q = route.request(), h = q.headers();
-    if (new URL(q.url()).pathname === '/sync') { srv.sync.push(JSON.parse(q.postData())); srv.bodies.push(q.postData()); }
-    const r = await worker.fetch(new Request(q.url(), { method: q.method(), headers: { origin: 'http://localhost:4173', 'content-type': 'application/json', 'x-app-key': h['x-app-key'] || '' }, body: q.method() === 'POST' ? q.postData() : undefined }), env);
-    return route.fulfill({ status: r.status, headers: { ...Object.fromEntries(r.headers), 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }, body: await r.text() });
-  });
-  return srv;
-}
-function fakePush(json) {
-  let current = json, perm = 'granted';
-  Object.defineProperty(navigator, 'standalone', { get: () => true });
-  window.PushManager = window.PushManager || function () {};
-  window.Notification = window.Notification || function () {};
-  Object.defineProperty(window.Notification, 'permission', { configurable: true, get: () => perm });
-  window.Notification.requestPermission = async () => (perm = 'granted');
-  const sub = { toJSON: () => current }, sw = new EventTarget();
-  Object.assign(sw, { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub, subscribe: async () => sub } }), register: async () => null, controller: null });
-  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => sw });
-}
+const COUPLE = '0123456789abcdef'.repeat(2);
 /** A phone that already belongs to the couple. `other` = the subscription it knows of the other phone (none: one-sided pairing). */
 async function phone(browser, info, srv, me, { list = [], mine, other, couple = COUPLE, data = {} } = {}) {
   const ctx = await browser.newContext({ ...info.project.use, baseURL: info.project.use.baseURL });
   await srv.attach(ctx);
   const page = await ctx.newPage();
   const push = { relay: { url: RELAY, key: KEY }, announced: true, ...(mine ? { mySub: mine } : {}), ...(other ? { partnerSub: other } : {}) };
-  await boot(page, { data: { v: 2, me, list, couple, push, ...data }, extraInit: mine ? `(${fakePush})(${JSON.stringify(mine)})` : undefined });
+  await boot(page, { data: { v: 2, me, list, couple, push, ...data }, extraInit: mine ? fakePush(mine) : undefined });
   return page;
 }
 /** What happens when someone switches back to the app. */
@@ -235,4 +203,42 @@ test('a big book: 300 promises arrive whole on a new phone', async ({ browser },
   const B = await phone(browser, info, srv, 'b'); await look(B);
   expect((await state(B)).list.length).toBe(300);
   await done(A, B);
+});
+
+test('torn up while her copy is on its way here: it stays torn up, Undo brings back exactly one', async ({ browser }, info) => {
+  const srv = await makeServer();
+  const A = await phone(browser, info, srv, 'a', { list: [half('u1', 'on second thought')] }); await look(A);
+  const B = await phone(browser, info, srv, 'b', { list: [sealedPromise('u1', 'on second thought')] }); await look(B);
+  await A.evaluate(async () => { const real = window.fetch; window.fetch = async (...x) => { const r = await real(...x); if (!window.__torn) { window.__torn = 1; MP.tearUp('u1'); } return r; }; await Mailbox.sync(); });
+  expect((await state(A)).list).toEqual([]);
+  await A.click('#toast button'); await look(A);
+  await expect.poll(async () => { await look(A); return (await state(A)).list.map((p) => [p.id, !!p.mB]); }).toEqual([['u1', true]]);
+  await done(A, B);
+});
+
+test('a phone that stayed away for months still gets everything', async ({ browser }, info) => {
+  const srv = await makeServer(), A = await phone(browser, info, srv, 'a', { list: [half('m1', 'whenever you come back')] }), B = await phone(browser, info, srv, 'b');
+  await look(A); await look(B); await look(A); await A.evaluate(() => { MP.state.list.push({ id: 'm2', created: 1, text: 'still here', note: '', who: 'a', kept: false, mA: MP.state.list[0].mA }); MP.save(); return Mailbox.sync(); });
+  srv.DB.exec('DELETE FROM mailbox'); // what the daily job does after 30 days
+  await A.evaluate(() => { const m = JSON.parse(localStorage.getItem('mpMailbox.v1')); m.full = Date.now() - 21 * 864e5; localStorage.setItem('mpMailbox.v1', JSON.stringify(m)); });
+  await A.reload(); await A.waitForFunction(() => window.Mailbox); await look(A); await look(B);
+  await expect(B.locator('#list')).toContainText('still here');
+  await done(A, B);
+});
+
+test('torn up, then restored from a backup: her later seal still arrives', async ({ browser }, info) => {
+  const srv = await makeServer(), A = await phone(browser, info, srv, 'a', { list: [half('k1', 'kept in a drawer')] });
+  await A.evaluate(() => { const copy = JSON.parse(JSON.stringify(MP.state)); MP.state.gone = ['k1']; MP.state.list = []; MP.restore(copy); });
+  expect((await state(A)).gone).toEqual([]);
+  const B = await phone(browser, info, srv, 'b', { list: [sealedPromise('k1', 'kept in a drawer')] }); await look(B); await look(A);
+  await expect(A.locator('#list .sealedCard')).toHaveCount(1);
+  await done(A, B);
+});
+
+test('a notification about a promise I tore up does not bring it back', async ({ browser }, info) => {
+  const srv = await makeServer(), A = await phone(browser, info, srv, 'a', { mine: subscription('A'), data: { gone: ['g1'] } });
+  const url = await A.evaluate((p) => MP.linkFor(p), sealedPromise('g1', 'gone is gone'));
+  await A.evaluate((u) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'push', url: u } })), url); await A.waitForTimeout(300);
+  expect((await state(A)).list).toEqual([]); expect(await A.evaluate(() => MP.stack())).toEqual([]);
+  await done(A);
 });

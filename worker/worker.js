@@ -4,15 +4,19 @@
  *   POST /send    -> {subscription:{endpoint,keys:{p256dh,auth}}, title, body, url, tag}
  *   POST /sync    -> {box, dev, since, items:[{id, data}]}  => {ok, items:[{seq, id, data}], cursor, more}
  *   POST /sync/leave -> {box, dev}
- *   cron (daily)  -> deletes mailbox rows older than 30 days
+ *   POST /invite       -> {id, data, once}   (key needed) keep encrypted pairing details: 7 days, or once within 15 minutes
+ *   POST /invite/open  -> {id}  => {ok, data}  (no key: her phone has none yet; tries are limited)
+ *   POST /invite/done  -> {id}  the phone has paired, or the invitation was withdrawn: delete the details
+ *   cron (daily)  -> deletes mailbox rows older than 30 days and expired invitations
  *
  * Secrets (never in git): VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT (mailto:...), APP_KEY
  * Optional: APP_KEYS (comma-separated extra keys, for rotation), ALLOWED_ORIGIN
- * D1 binding: DB (tables in schema.sql; only needed for /sync)
+ * D1 binding: DB (tables in schema.sql; needed for /sync and /invite)
  *
  * The mailbox: each phone (`dev`) stores its own latest copy of each promise under `id`, and collects what every other
  * phone in the same `box` stored after `since`. `data` is AES-GCM ciphertext made on the phone; `box` and `id` are hashes.
- * The key never comes here, so the database holds nothing readable.
+ * The key never comes here, so the database holds nothing readable. Invitations work the same way: the code is in the link
+ * or read out, the phones derive `id` and the key from it, and only `id` and ciphertext come here.
  *
  * Implements RFC 8030 (Web Push), RFC 8292 (VAPID, ES256 JWT) and RFC 8291 (aes128gcm payload encryption)
  * with WebCrypto only. /send stores nothing. Nothing is logged. */
@@ -72,7 +76,7 @@ const keyOk = (env, given) => appKeys(env).reduce((ok, k) => safeEq(given, k) ||
 const hasVapid = (env) => !!(env.VAPID_PRIVATE_KEY && env.VAPID_PUBLIC_KEY && env.VAPID_SUBJECT);
 
 /* Best-effort per-IP limit, held in memory by one isolate (no KV writes, resets when the isolate is recycled). */
-const LIMITS = { '/send': 30, '/sync': 120, '/sync/leave': 20 }; // two phones on one Wi-Fi share an address
+const LIMITS = { '/send': 30, '/sync': 120, '/sync/leave': 20, '/invite': 10, '/invite/open': 10, '/invite/done': 20 }; // two phones on one Wi-Fi share an address
 const hits = new Map();
 export function rateLimited(ip, path, now = Date.now()) {
   if (!ip) return false; // Cloudflare always sets cf-connecting-ip
@@ -130,7 +134,51 @@ async function syncRoute(path, msg, env, reply, now = Date.now()) {
   const { results } = await env.DB.prepare('SELECT seq, id, data FROM mailbox WHERE box = ? AND seq > ? AND dev <> ? ORDER BY seq LIMIT ?').bind(box, since, dev, PAGE).all();
   return reply({ ok: true, items: results, cursor: results.length ? results[results.length - 1].seq : since, more: results.length === PAGE });
 }
-export const purge = (env, now = Date.now()) => (env.DB ? env.DB.prepare('DELETE FROM mailbox WHERE at < ?').bind(now - KEEP_MS).run() : Promise.resolve());
+
+/* ---------- invitations (D1) ---------- */
+export const INVITE_MS = 7 * 864e5, CODE_MS = 15 * 60000, TRY_WINDOW = 10 * 60000, MAX_TRIES = 12;
+/* tries are counted per network, not per address: one home or phone line owns a whole IPv6 /64 */
+export function network(ip) {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::'), h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const all = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return all.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':');
+}
+async function tooManyTries(env, ip, now) {
+  if (!ip) return false;
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(network(ip) + ' ' + env.APP_KEY))); // the address itself is not stored
+  const row = await env.DB.prepare('INSERT INTO tries (who, win, n) VALUES (?, ?, 1) ON CONFLICT (who, win) DO UPDATE SET n = n + 1 RETURNING n').bind(bytesToB64u(h.slice(0, 16)), Math.floor(now / TRY_WINDOW)).first();
+  return row.n > MAX_TRIES;
+}
+async function inviteRoute(path, msg, env, reply, ip, now = Date.now()) {
+  if (!env.DB) return reply({ ok: false, error: 'mailbox not set up' }, 501);
+  if (!msg || typeof msg.id !== 'string' || msg.id.length !== 64 || !HEX.test(msg.id)) return reply({ ok: false, error: 'bad request' }, 400);
+  const { id } = msg;
+  if (path === '/invite') {
+    if (typeof msg.data !== 'string' || msg.data.length > 4000 || !DATA.test(msg.data)) return reply({ ok: false, error: 'bad request' }, 400);
+    const once = msg.once === true ? 1 : 0, exp = now + (once ? CODE_MS : INVITE_MS);
+    const r = await env.DB.prepare('INSERT INTO invites (id, data, once, exp) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING').bind(id, msg.data, once, exp).run();
+    return r.meta.changes ? reply({ ok: true, exp }) : reply({ ok: false, error: 'taken' }, 409);
+  }
+  const wipe = "UPDATE invites SET used = 1, data = '' WHERE id = ? AND used = 0"; // the row stays a while, empty, so a second try can be told "used"
+  if (path === '/invite/done') { await env.DB.prepare(wipe).bind(id).run(); return reply({ ok: true }); }
+  if (await tooManyTries(env, ip, now)) return reply({ ok: false, error: 'too many tries' }, 429);
+  const row = await env.DB.prepare('SELECT data, once, used, exp FROM invites WHERE id = ?').bind(id).first();
+  if (!row) return reply({ ok: false, error: 'no such code' }, 404);
+  if (row.used) return reply({ ok: false, error: 'used' }, 410);
+  if (row.exp <= now) return reply({ ok: false, error: 'expired' }, 410);
+  if (row.once && !(await env.DB.prepare(wipe).bind(id).run()).meta.changes) return reply({ ok: false, error: 'used' }, 410); // two phones at once: only one gets it
+  return reply({ ok: true, data: row.data });
+}
+
+export async function purge(env, now = Date.now()) {
+  if (!env.DB) return;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM mailbox WHERE at < ?').bind(now - KEEP_MS),
+    env.DB.prepare('DELETE FROM invites WHERE exp < ?').bind(now),
+    env.DB.prepare('DELETE FROM tries WHERE win < ?').bind(Math.floor(now / TRY_WINDOW) - 1),
+  ]);
+}
 
 export default {
   async fetch(request, env) {
@@ -145,7 +193,8 @@ export default {
     const reqOrigin = request.headers.get('origin');
     if (reqOrigin && reqOrigin !== origin) return reply({ ok: false, error: 'origin not allowed' }, 403);
     if (rateLimited(request.headers.get('cf-connecting-ip'), path)) return json({ ok: false, error: 'too many requests' }, 429, { ...cors, 'retry-after': '60' });
-    if (!keyOk(env, request.headers.get('x-app-key') || '')) return reply({ ok: false, error: 'bad key' }, 401);
+    const open = path === '/invite/open' || path === '/invite/done'; // knowing the code is the key here
+    if (!open && !keyOk(env, request.headers.get('x-app-key') || '')) return reply({ ok: false, error: 'bad key' }, 401);
     if (!hasVapid(env)) return reply({ ok: false, error: 'worker not configured' }, 500);
 
     const raw = await request.text();
@@ -153,7 +202,7 @@ export default {
     let msg; try { msg = JSON.parse(raw); } catch { return reply({ ok: false, error: 'bad json' }, 400); }
 
     if (path !== '/send') {
-      try { return await syncRoute(path, msg, env, reply); }
+      try { return path.startsWith('/invite') ? await inviteRoute(path, msg, env, reply, request.headers.get('cf-connecting-ip')) : await syncRoute(path, msg, env, reply); }
       catch (e) { return reply({ ok: false, error: 'storage unavailable' }, 503); } // e.g. the daily free-plan quota
     }
     const c = checkSub(msg && msg.subscription);

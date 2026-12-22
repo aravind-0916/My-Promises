@@ -473,12 +473,13 @@ function receive(L){
 }
 /* every way a link can arrive goes through here */
 const LINK=/#([a-z]+)=([A-Za-z0-9_-]+)/;
+const isGone=id=>state.gone.includes(id)||state.trash?.p.id===id;
 /* notifications the service worker kept: merge them quietly (pairing, seals, receipts), oldest first */
 let draining=null;
 function drainInbox(){
  if(!window.caches)return Promise.resolve();
  return draining||(draining=(async()=>{try{const box=await caches.open('mp-inbox');for(const k of await box.keys()){const r=await box.match(k),u=r&&await r.text();await box.delete(k);if(!u)continue;
-   const L=/#letter=/.test(u)&&readLetter(u);if(L){if(!state.gone.includes(L.p.id)){mergeLetter(L);render()}}else handleUrl(u,{fromPush:true})}}catch(e){}draining=null})());
+   const L=/#letter=/.test(u)&&readLetter(u);if(L){if(!isGone(L.p.id)){mergeLetter(L);render()}}else handleUrl(u,{fromPush:true})}}catch(e){}draining=null})());
 }
 function handleUrl(str,opts={}){
  const m=LINK.exec(str||'');if(!m)return false;
@@ -492,11 +493,8 @@ function handleUrl(str,opts={}){
 let meSel='a';
 const drawMe=()=>{$('meSeg').innerHTML=[['a',state.names.a],['b',state.names.b]].map(([v,t])=>`<button type="button" data-me="${v}" aria-pressed="${meSel===v}">${esc(t)}</button>`).join('')};
 $('meSeg').onclick=e=>{const b=e.target.closest('button');if(b){meSel=b.dataset.me;drawMe()}};
-const openSettings=()=>{$('since').value=state.since||'';meSel=state.me||'a';drawMe();$('inviteRow').hidden=meSel!=='a';$('inviteBtn').textContent=`Send ${state.names.b} the invitation 💌`;show($('st'));emit('settings',{sheet:$('st')})};
+const openSettings=()=>{$('since').value=state.since||'';meSel=state.me||'a';drawMe();$('inviteRow').hidden=meSel!=='a';show($('st'));emit('settings',{sheet:$('st')})};
 $('setBtn').onclick=openSettings;
-$('inviteBtn').onclick=async()=>{const to=state.names.b,url=base()+'?for=jan',text=`💌 My Promises\nAn invitation, just for you, ${to} ♥`;
- try{if(navigator.share){await navigator.share({title:'My Promises 💌',text,url});return}}catch(e){if(e&&e.name==='AbortError')return}
- try{await navigator.clipboard.writeText(text+'\n'+url);toast('Invitation copied. Paste it to '+to)}catch(e){prompt('Copy this link',url)}};
 $('nA').onclick=openSettings;$('nB').onclick=openSettings;
 $('st').addEventListener('submit',e=>{e.preventDefault();state.since=$('since').value||'';state.me=meSel;save();closeOverlay($('st'));render();prewarmEnv();emit('save-settings');toast('Saved ♥')});
 $('bkBtn').onclick=async()=>{
@@ -512,6 +510,7 @@ function restore(raw){
  if(!state.couple)state.couple=d.couple;
  if(!state.push.relay&&d.push.relay)state.push.relay=d.push.relay;
  if(!state.push.partnerSub&&d.push.partnerSub)state.push.partnerSub=d.push.partnerSub;
+ {const ids2=new Set(state.list.map(p=>p.id));state.gone=[...new Set([...state.gone,...d.gone])].filter(i=>!ids2.has(i)).slice(-300)}
  save();render();emit('restored',{data:raw});return n;
 }
 
@@ -535,10 +534,11 @@ addEventListener('DOMContentLoaded',()=>{
  emit('render');takeHash();addEventListener('hashchange',takeHash);
  /* messages from the service worker: a tapped notification, or a push that arrived while the app is open */
  navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};
-  const u=String(d.letter||d.url||'');if(!u)return;
+  const u=String(d.letter||d.url||'');if(d.type==='push')window.Mailbox?.sync();if(!u)return;
   const quiet=/#(react|opened)=/.test(u); // small news: apply it even mid-task
   if(d.type==='push'&&stack.length&&!quiet){toast('💌 Something new from '+state.names[other(state.me||'a')]);drainInbox();window.Mailbox?.sync();return} // never interrupt someone mid-stamp: it is merged quietly
-  handleUrl(u,{fromPush:d.type==='push'});drainInbox()}); // the service worker kept a copy: used up now
+  const L=d.type==='push'&&/#letter=/.test(u)&&readLetter(u);if(!(L&&isGone(L.p.id)))handleUrl(u,{fromPush:d.type==='push'}); // torn up here: only a tap brings it back
+  drainInbox()}); // the service worker kept a copy: used up now
  navigator.serviceWorker?.startMessages?.();
  emit('ready');
  drainInbox();document.addEventListener('visibilitychange',()=>{if(!document.hidden)drainInbox()});

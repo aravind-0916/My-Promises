@@ -151,7 +151,7 @@ test('CPU budget: one encrypt+sign is far below the 10 ms free-plan limit', asyn
 });
 
 /* ---------- mailbox, key rotation, rate limiting ---------- */
-import { purge, rateLimited, KEEP_MS } from '../worker/worker.js';
+import { purge, network, rateLimited, KEEP_MS } from '../worker/worker.js';
 import { fakeD1 } from './d1.mjs';
 
 const BOX = 'ab'.repeat(32), A = 'a1'.repeat(12), B = 'b2'.repeat(12), ID = (n) => String(n).padStart(32, '0');
@@ -201,6 +201,40 @@ test('/sync/leave removes only that phone; the daily job deletes what is older t
 test('/sync reads use the indexes, not a table scan', async () => {
   const plan = fakeD1().plan('SELECT seq, id, data FROM mailbox WHERE box = ? AND seq > ? AND dev <> ? ORDER BY seq LIMIT ?');
   assert.match(plan, /USING INDEX mailbox_seq/); assert.doesNotMatch(plan, /SCAN|TEMP B-TREE/);
+});
+
+const inv = (env, path, body, headers = {}) => worker.fetch(req(path, { headers, body }), env);
+const keyed = (env) => ({ 'x-app-key': env.APP_KEY });
+test('/invite: storing needs the key, opening does not; a link stays until it is done, a short code works once', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() }, link = 'aa'.repeat(32), code = 'bb'.repeat(32);
+  assert.equal((await inv(env, '/invite', { id: link, data: 'x' })).status, 401);
+  assert.equal((await inv(env, '/invite', { id: link, data: 'x' }, { ...keyed(env), origin: 'https://evil.example' })).status, 403);
+  for (const bad of [{ id: 'aa', data: 'x' }, { id: link }, { id: link, data: '{"c":"plain"}' }, { id: link, data: 'A'.repeat(4001) }]) assert.equal((await inv(env, '/invite', bad, keyed(env))).status, 400);
+  const t = Date.now(), r = await (await inv(env, '/invite', { id: link, data: 'sealed' }, keyed(env))).json(); assert.ok(Math.abs(r.exp - t - 7 * 864e5) < 5000);
+  const c = await (await inv(env, '/invite', { id: code, data: 'once' , once: true }, keyed(env))).json(); assert.ok(Math.abs(c.exp - t - 15 * 60000) < 5000);
+  assert.equal((await inv(env, '/invite', { id: link, data: 'other' }, keyed(env))).status, 409, 'never overwritten');
+  for (let i = 0; i < 2; i++) assert.deepEqual(await (await inv(env, '/invite/open', { id: link })).json(), { ok: true, data: 'sealed' });
+  assert.equal((await inv(env, '/invite/done', { id: link })).status, 200);
+  const gone = await inv(env, '/invite/open', { id: link }); assert.equal(gone.status, 410); assert.equal((await gone.json()).error, 'used');
+  assert.deepEqual((await Promise.all([1, 2].map(() => inv(env, '/invite/open', { id: code })))).map((x) => x.status).sort(), [200, 410], 'two phones at once: one gets it');
+  assert.deepEqual(env.DB.invites().map((x) => x.data), ['', '']);
+  assert.equal((await inv(env, '/invite/open', { id: 'cc'.repeat(32) })).status, 404);
+  assert.equal((await inv({ ...env, DB: undefined }, '/invite/open', { id: link })).status, 501);
+});
+test('/invite: expired details are refused and then deleted', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() }, id = 'aa'.repeat(32);
+  await inv(env, '/invite', { id, data: 'x' }, keyed(env)); env.DB.exec('UPDATE invites SET exp = ' + (Date.now() - 1));
+  const r = await inv(env, '/invite/open', { id }); assert.equal(r.status, 410); assert.equal((await r.json()).error, 'expired');
+  await purge(env); assert.equal(env.DB.invites().length, 0);
+});
+test('/invite/open: tries are limited per network, for whole IPv6 lines too, and no address is stored', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() };
+  let last; for (let i = 0; i < 13; i++) { last = await inv(env, '/invite/open', { id: 'cc'.repeat(32) }, { 'cf-connecting-ip': `2401:4900:1:2:${i}::5` }); if (i < 12) assert.equal(last.status, 404, String(i)); }
+  assert.equal(last.status, 429);
+  assert.equal((await inv(env, '/invite/open', { id: 'cc'.repeat(32) }, { 'cf-connecting-ip': '198.51.100.9' })).status, 404);
+  assert.ok(!/2401|198\.51/.test(env.DB.dump()));
+  assert.equal(network('2401:4900:0001:2::7'), network('2401:4900:1:2:ffff:1:2:3')); assert.notEqual(network('2401:4900:1:3::7'), network('2401:4900:1:2::7')); assert.equal(network('1.2.3.4'), '1.2.3.4');
+  await purge(env, Date.now() + 3600000); assert.ok(!env.DB.dump().includes('"who"'));
 });
 
 test('APP_KEYS are accepted alongside APP_KEY (rotation)', async () => {

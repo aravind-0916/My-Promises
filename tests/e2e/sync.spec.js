@@ -91,7 +91,6 @@ test('gone partner: marked once, nothing more is sent, Re-pair clears it', async
   expect(r.send.length).toBe(n);
   await settings(page);
   await expect(page.locator('#pushState')).toContainText('stopped receiving');
-  await expect(page.locator('#pairBtn')).toHaveText('Re-pair');
   await page.evaluate((o) => Sync.applyPair(o), { w: 'b', s: sub('C'), b: 1 });
   expect((await state(page)).push.partnerGone).toBeUndefined();
   expect(await send(page)).toMatchObject({ ok: true });

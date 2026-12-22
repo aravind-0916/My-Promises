@@ -71,9 +71,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   await a.click('#st [data-close]');
   await enable(a);
   await shot(a, '19-settings-notifications', info);
-  await a.click('#pairBtn');
-  await expect.poll(() => a.evaluate(() => window.__shared.length)).toBe(1);
-  const pairA = await a.evaluate(() => window.__shared[0].url);
+  const pairA = await a.evaluate(() => Sync.pairLink()); // the long link is no longer offered, but must keep working
   expect(pairA).toContain('#pair=');
   await a.click('#st [data-close]');
   const pl = JSON.parse(Buffer.from(pairA.split('#pair=')[1], 'base64url').toString()); // the relay travels with the link so the partner needs no setup
@@ -108,7 +106,7 @@ test('pair two phones, send for seal by push, seal, sealed-forever push, merge',
   const p1 = A.sent[0].body;
   expect(p1.subscription.endpoint).toContain('fake-B'); expect(p1.title).toBe('💌 Aravi sent you a promise to seal');
   expect(p1.url).toContain('#letter='); expect(p1.tag).toMatch(/^p-/); expect(JSON.stringify(p1).length).toBeLessThan(3500);
-  expect(await a.evaluate(() => window.__shared.length)).toBe(1); // just the earlier pairing share: the letter went by push, not the share sheet
+  expect(await a.evaluate(() => window.__shared.length)).toBe(0); // the letter went by push, not the share sheet
   await shot(a, '20-sent-by-push', info);
   await actionBtn(a, 'Done').click(); await expectClean(a);
 
