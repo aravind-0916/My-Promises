@@ -1,4 +1,4 @@
-name = "my-promises-push"
+name = "promises-push"
 main = "worker.js"
 compatibility_date = "2024-11-01"
 
@@ -8,11 +8,12 @@ ALLOWED_ORIGIN = "https://aravind-0916.github.io"
 # Secrets (set in the Cloudflare dashboard, never in this file):
 #   VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT, APP_KEY (optional APP_KEYS while rotating)
 
-# Reminders: a KV namespace bound as COUPLES, and a cron trigger.
-# Create the namespace (dashboard: Storage & Databases > KV), then put its id below if you deploy with wrangler.
-[[kv_namespaces]]
-binding = "COUPLES"
-id = "PASTE_YOUR_KV_NAMESPACE_ID"
+# The shared mailbox. Tables: schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "promises-mailbox"
+database_id = "fdcaf4b2-f67b-4d5a-ab6f-c26b3de75520"
 
+# once a day: delete mailbox rows older than 30 days
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["17 21 * * *"]

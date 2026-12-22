@@ -1,5 +1,5 @@
 /* sync.js (window.Sync): the whole Web Push client. Subscribe / re-subscribe, pairing, retry queue,
- * delivery receipts, reactions, and the daily reminder setting.
+ * delivery receipts and reactions. js/mailbox.js keeps the promises themselves in step; this file only nudges.
  * Talks to the app only through window.MP (see ARCHITECTURE.md). The relay is worker/worker.js. */
 (function () {
   'use strict';
@@ -16,7 +16,6 @@
   const me = () => (S().me === 'b' ? 'b' : 'a');
   const other = (k) => (k === 'a' ? 'b' : 'a');
   const nameOf = (k) => (S().names && S().names[k]) || (k === 'a' ? 'Your love' : 'your love');
-  const daily = () => { const d = S().daily || (S().daily = {}); if (!/^\d\d:\d\d$/.test(d.time || '')) d.time = '08:00'; return d; };
   const save = () => MP().save();
   const toast = (t) => MP().toast && MP().toast(t);
   const $ = (id) => document.getElementById(id);
@@ -76,7 +75,7 @@
     let r = await post(P().partnerSub, m);
     if (r.gone) { // the partner may have a newer subscription on the relay: try it once, never loop
       const old = P().partnerSub.endpoint;
-      await syncCouple(true);
+      await Mailbox.sync();
       if (P().partnerSub && P().partnerSub.endpoint !== old) r = await post(P().partnerSub, m);
     }
     if (r.ok) { dequeue(m.tag); delivered(m); }
@@ -103,31 +102,22 @@
     return flushing;
   }
 
-  /* ---------- couple record on the relay (reminders + self-healing subscriptions) ---------- */
-  let relayOld = false, coupleState = ''; // '' | 'ok' | 'error'
+  /* ---------- the couple and its mailbox ---------- */
   const newCouple = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); // 128 bits
   const ensureCouple = () => { if (!S().couple) { S().couple = newCouple(); save(); } return S().couple; };
   const validSub = (s) => !!(s && typeof s.endpoint === 'string' && /^https:\/\//.test(s.endpoint));
-  async function syncCouple(partnerDead) {
-    if (!hasRelay() || !S().couple || !P().mySub) return false;
-    const d = daily();
-    const r = await api('/couple', { couple: S().couple, who: me(), subscription: P().mySub, prefs: { daily: false, time: d.time, anniv: false, since: S().since || '' } });
-    relayOld = r.status === 404 || r.status === 501;
-    coupleState = r.ok ? 'ok' : relayOld ? '' : 'error';
-    if (r.ok && validSub(r.j.partner)) adoptFromRelay(r.j.partner, partnerDead);
-    return r.ok;
+  const linked = () => Mailbox.linked();
+  /* the other phone's own row in the mailbox: always its current subscription */
+  function onPeer(o) {
+    const p = P(), cur = p.partnerSub && p.partnerSub.endpoint, mine = p.mySub && p.mySub.endpoint;
+    if (!S().since && /^\d{4}-\d\d-\d\d$/.test(o.since || '')) S().since = o.since;
+    if (validSub(o.s) && o.s.endpoint !== mine && (o.s.endpoint !== cur || p.partnerGone)) {
+      p.partnerSub = o.s; delete p.partnerGone;
+      toast(`Paired with ${nameOf(o.f)} ✓`);
+    }
+    p.announced = true; // they read our subscription from the mailbox too
+    save(); MP().render(); drawStatus();
   }
-  /* Only adopt the relay's copy when it CHANGED since we last saw it, so a newer pairing link is never undone by a stale record. */
-  function adoptFromRelay(sub, partnerDead) {
-    const p = P(), seen = p.relayPartner, mine = p.mySub && p.mySub.endpoint;
-    if (sub.endpoint === mine) return;
-    const cur = p.partnerSub && p.partnerSub.endpoint;
-    const changed = partnerDead || (seen ? seen !== sub.endpoint : !cur || p.partnerGone);
-    p.relayPartner = sub.endpoint;
-    if (changed && cur !== sub.endpoint) { p.partnerSub = sub; delete p.partnerGone; drawStatus(); }
-    save();
-  }
-  const leaveCouple = (couple, who) => (couple && hasRelay() ? api('/couple/leave', { couple, who }) : Promise.resolve());
 
   /* ---------- subscribe ---------- */
   const appKey = () => Uint8Array.from(atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -146,8 +136,8 @@
       setMySub(sub); toast('Notifications on ♥');
     } catch (e) { toast('Could not turn on notifications'); drawStatus(); return false; }
     drawStatus();
-    if (daily().on || P().partnerSub) ensureCouple();
-    await announce(); await syncCouple(); flush();
+    if (P().partnerSub) ensureCouple();
+    await meet(); flush();
     return true;
   }
   /* launch / restore / pushsubscriptionchange: repair a missing or changed subscription and tell the partner */
@@ -161,9 +151,14 @@
     }
     if (P().partnerSub && P().mySub) ensureCouple();
     drawStatus();
-    await announce();
-    await syncCouple();
+    await meet();
     await flush();
+  }
+  /* mailbox first; a notification only when the other phone has not been seen there */
+  async function meet() {
+    const ok = await Mailbox.sync();
+    if (ok && !linked() && paired() && !P().hello) { P().hello = true; P().announced = false; save(); } // paired before the mailbox existed: say hello once so both use the same one
+    if (!linked()) await announce();
   }
 
   /* ---------- pairing ---------- */
@@ -199,32 +194,31 @@
 
     // couple id: an invitation replaces ours; two crossing replies both settle on the smaller one
     const c = typeof o.c === 'string' && /^[A-Za-z0-9_-]{22,64}$/.test(o.c) ? o.c : '';
-    if (c && c !== S().couple && (!S().couple || !o.b || c < S().couple)) { if (S().couple) leaveCouple(S().couple, me()); S().couple = c; delete p.relayPartner; }
+    if (c && c !== S().couple && (!S().couple || !o.b || c < S().couple)) S().couple = c;
+    const apart = !!c && c !== S().couple; // we kept ours: they have to hear it
 
     // do they already hold our current subscription?
     const theyHaveUs = !!(o.k && p.mySub && tail(p.mySub) === o.k);
-    if (theyHaveUs) p.announced = true;
-    else if (o.k || !o.b) {
+    if (theyHaveUs && !apart) p.announced = true;
+    else if (o.k || !o.b || apart) {
       const last = replied.get(o.s.endpoint) || 0;
       if (Date.now() - last > 60000) p.announced = false;
     } else p.announced = true; // old-style reply
     save(); MP().render(); drawStatus();
     if (!silent) toast(same && !rotated ? `Already paired with ${nameOf(o.w)} ✓` : `Paired with ${nameOf(o.w)} ✓`);
-    if (p.mySub && !p.announced) { replied.set(o.s.endpoint, Date.now()); announce(); }
+    if (p.mySub && !p.announced) { replied.set(o.s.endpoint, Date.now()); announce(); } // now, not after the mailbox: they are waiting for this
     else if (!p.mySub && !silent) setTimeout(() => toast('Now let me reach you: notifications, in Settings ♥'), 2500);
-    syncCouple(); flush();
+    Mailbox.sync(); flush();
     return true;
   }
   const readPair = (str) => { const m = /#pair=([A-Za-z0-9_-]+)/.exec(str || ''); return m ? dec(m[1]) : null; };
 
   function unpair() {
-    const couple = S().couple, who = me(), p = P();
-    delete p.partnerSub; delete p.partnerGone; delete p.announced; delete p.relayPartner;
+    const p = P();
+    delete p.partnerSub; delete p.partnerGone; delete p.announced; delete p.relayPartner; delete p.hello;
     S().couple = ''; S().outbox = [];
     save(); drawStatus(); MP().render();
-    const done = leaveCouple(couple, who);
-    if (p.mySub && daily().on) { ensureCouple(); done.then(syncCouple); }
-    return done;
+    return Mailbox.leave();
   }
 
   async function shareMine() {
@@ -238,21 +232,24 @@
   const find = (id) => (S().list || []).find((q) => q.id === id);
   const when = (t) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   async function sendReceipt(promise) {
-    if (!promise || !promise.id || !paired() || promise.from === me()) return;
+    if (!promise || !promise.id || !(paired() || linked()) || promise.from === me()) return;
     const sent = P().receipts || (P().receipts = []);
     const q = find(promise.id);
     if (sent.includes(promise.id) || (q && q.openedSent)) return;
     sent.push(promise.id); if (sent.length > 200) sent.shift(); // claimed before sending: a double event sends once
-    if (q) q.openedSent = true;
+    if (q) { q.openedSent = true; q.openedOn = Date.now(); }
     save();
+    if (!paired()) return; // the mailbox carries it
     const r = await send({ title: `💌 ${nameOf(me())} opened your promise`, body: String(promise.text || '').slice(0, 90), url: base() + '#opened=' + enc({ id: promise.id, at: Date.now() }), tag: 'o-' + promise.id });
-    if (!r.ok && !r.queued) { P().receipts = P().receipts.filter((x) => x !== promise.id); const z = find(promise.id); if (z) delete z.openedSent; save(); } // try again next time
+    if (!r.ok && !r.queued && !linked()) { P().receipts = P().receipts.filter((x) => x !== promise.id); const z = find(promise.id); if (z) delete z.openedSent; save(); } // try again next time
   }
-  function onOpened(o) {
+  function onOpened(o, quiet) {
     if (!o || typeof o.id !== 'string') return;
     const p = find(o.id);
     if (!p || p.openedAt) return;
-    p.openedAt = Number(o.at) || Date.now(); save(); MP().render();
+    p.openedAt = Number(o.at) || Date.now(); save();
+    if (quiet === true) return;
+    MP().render();
     toast(`${nameOf(other(me()))} opened your promise 💌`);
     drawExtra();
   }
@@ -265,7 +262,7 @@
     if (document.visibilityState === 'hidden') { pending = r; return; }
     burst(innerWidth / 2, innerHeight * 0.55, r);
   }
-  function onReact(o) {
+  function onReact(o, quiet) {
     if (!o || typeof o.id !== 'string' || !Object.prototype.hasOwnProperty.call(REACT, o.r) || !Number.isFinite(o.at)) return;
     const p = find(o.id);
     if (!p) return;
@@ -274,7 +271,9 @@
     const list = Array.isArray(p.reactions) ? p.reactions : [];
     if (list.some((x) => x.at === o.at && x.from === from)) return; // a push can arrive as a message AND a click
     p.reactions = [...list, { r: o.r, from, at: o.at }].slice(-30);
-    save(); MP().render();
+    save();
+    if (quiet === true) return;
+    MP().render();
     toast(`${nameOf(from)} sent you ${REACT[o.r].noun} ${REACT[o.r].e}`);
     drawExtra(); celebrate(o.r);
   }
@@ -282,9 +281,10 @@
     const box = btn.getBoundingClientRect();
     burst(box.left + box.width / 2, box.top, r);
     btn.disabled = true; setTimeout(() => { btn.disabled = false; }, 1500);
-    const p = find(id);
-    const res = await send({ title: `${REACT[r].e} ${nameOf(me())} sent you ${REACT[r].noun}`, body: p ? String(p.text).slice(0, 90) : '', url: base() + '#react=' + enc({ id, r, at: Date.now(), from: me() }), tag: `r-${id}-${r}` });
-    toast(res.ok ? `Sent ${REACT[r].e}` : res.queued ? "Will send when you're back online" : res.gone ? 'The other phone needs re-pairing (Settings)' : 'Could not send. Check the relay key in Settings');
+    const p = find(id), at = Date.now();
+    if (p) { p.reactions = [...(Array.isArray(p.reactions) ? p.reactions : []), { r, from: me(), at }].slice(-30); save(); } // the mailbox carries it too
+    const res = !paired() && linked() ? { ok: await Mailbox.sync(), queued: true } : await send({ title: `${REACT[r].e} ${nameOf(me())} sent you ${REACT[r].noun}`, body: p ? String(p.text).slice(0, 90) : '', url: base() + '#react=' + enc({ id, r, at, from: me() }), tag: `r-${id}-${r}` });
+    toast(res.ok ? `Sent ${REACT[r].e}` : res.queued || linked() ? "Will send when you're back online" : res.gone ? 'The other phone needs re-pairing (Settings)' : 'Could not send. Check the relay key in Settings');
   }
   function drawExtra() {
     if (!current || !current.el.isConnected) return;
@@ -294,7 +294,7 @@
     if (p && p.openedAt) info.push(`Opened by ${esc(nameOf(other(mine)))} · ${esc(when(p.openedAt))}`);
     if (got.length) info.push(`${esc(nameOf(got[got.length - 1].from))} sent ${got.slice(-6).map((x) => REACT[x.r].e).join(' ')}`);
     el.querySelector('.sy-info').innerHTML = info.join('<br>');
-    el.querySelector('.sy-react').hidden = !(current.sealed && paired());
+    el.querySelector('.sy-react').hidden = !(current.sealed && (paired() || linked()));
   }
   function mountExtra(promise, extra) {
     if (!promise || !extra) return;
@@ -332,7 +332,7 @@
       const changed = !P().relay || P().relay.key !== r.key || P().relay.url !== r.url;
       P().relay = r; if (changed) P().announced = false; // carries a rotated key to the partner
       save(); drawStatus(); toast('Relay saved ♥');
-      announce(); syncCouple(); flush();
+      announce(); Mailbox.sync(); flush();
     };
     let armed = 0;
     $('unpairBtn').onclick = (e) => {
@@ -362,6 +362,9 @@
     else t = 'Notifications are on ✓ ';
     if (p.partnerSub && p.partnerGone) t += `<br><b>${partner}'s phone stopped receiving.</b> Tap Re-pair and send the link again.`;
     else if (p.mySub) t += p.partnerSub ? `<b>Paired with ${partner} ✓</b>` : 'Our phones aren’t paired yet ♥';
+    if (linked()) t += '<br>Our two books stay the same, always ♥';
+    else if (p.partnerSub && !p.partnerGone && Mailbox.status === 'ok') t += `<br>Once ${partner} opens the app, our two books become one ♥`;
+    if (Mailbox.status === 'key') t += '<br><b>The relay key isn’t accepted.</b> Paste the current one below.';
     if (!hasRelay()) t += ' <br>Relay not set up: paste the relay code below.';
     el.innerHTML = t;
     if ($('pushOn')) $('pushOn').disabled = !supported();
@@ -387,10 +390,11 @@
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     buildPush(); drawStatus();
     MP().on('settings', () => {
-      buildPush();      if ($('relayIn')) $('relayIn').value = hasRelay() ? P().relay.url + ' ' + P().relay.key : '';
+      buildPush();
+      if ($('relayIn')) $('relayIn').value = hasRelay() ? P().relay.url + ' ' + P().relay.key : '';
       drawStatus();
     });
-    MP().on('save-settings', () => { drawStatus(); syncCouple(); });
+    MP().on('save-settings', () => { drawStatus(); Mailbox.sync(); });
     MP().on('view', (e) => mountExtra(e.promise, e.extra));
     MP().on('received', (e) => { mountExtra(e.promise, e.extra); if (e.from !== me()) sendReceipt(e.promise); });
     MP().on('restored', () => { refresh().catch(() => {}); }); // MP.restore brings back the pairing; a fresh subscription is announced
@@ -399,17 +403,17 @@
       MP().addLinkHandler('react', onReact);
       MP().addLinkHandler('opened', onOpened);
     }
-    addEventListener('online', () => { flush(); syncCouple(); });
+    addEventListener('online', () => { flush(); });
+    Mailbox.start({ ready: () => hasRelay() && !!S().couple, api, sub: () => P().mySub, onPeer, onOpened, onReact, onStatus: drawStatus });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       flush();
-      if (P().partnerGone) syncCouple();
       if (pending) { const r = pending; pending = null; celebrate(r); }
     });
     if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'subscription') refresh(); });
     const boot = () => setTimeout(() => refresh().catch(() => {}), 0); // after the app has consumed any link in the address bar
     if (document.readyState === 'complete') boot(); else document.addEventListener('DOMContentLoaded', boot, { once: true });
   }
-  window.Sync = { supported, enable, paired, hasRelay, send, flush, pairLink, applyPair, unpair, drawStatus, refresh };
+  window.Sync = { supported, enable, paired, linked, hasRelay, send, flush, pairLink, applyPair, unpair, drawStatus, refresh };
   if (MP()) init(); else document.addEventListener('DOMContentLoaded', init, { once: true });
 })();

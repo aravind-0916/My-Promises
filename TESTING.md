@@ -7,7 +7,7 @@ npm run test:unit  # only the Node tests
 npx playwright test --project=chromium-iphone13 -g "tear up"
 ```
 
-The site is served with `python3 -m http.server 4173` (started automatically by Playwright).
+Needs Node 22.13 or newer (`node:sqlite` stands in for D1). The site is served with `python3 -m http.server 4173` (started automatically by Playwright).
 
 ## What runs
 
@@ -15,6 +15,7 @@ The site is served with `python3 -m http.server 4173` (started automatically by 
 |---|---|
 | Worker, service worker (Node) | `tests/worker.test.mjs`, `tests/sw.test.mjs` |
 | Core flows, two-phone push | `tests/e2e/flows.spec.js`, `push.spec.js`, `sync.spec.js` |
+| Two phones through the real Worker code and a real SQLite, every notification lost | `tests/e2e/mailbox.spec.js`, `tests/d1.mjs` |
 | Migrations, backup, undo, autosave, layout | `tests/e2e/core.spec.js` |
 | Art determinism, canvas effects | `tests/e2e/art.spec.js`, `fx.spec.js` |
 | Envelope and sound | `tests/e2e/envelope.spec.js` |
@@ -28,7 +29,7 @@ Screenshots are written to `tests/screenshots/`.
 
 ## What cannot be tested here
 
-Real Apple push delivery, a real Home Screen install, real touch feel, VoiceOver, Cloudflare KV and cron, and real iPhone frame rates.
+Real Apple push delivery, a real Home Screen install, real touch feel, VoiceOver, the Cloudflare cron, and real iPhone frame rates.
 
 
 ## Real iPhone checklist (do these on the phones, in order)
@@ -68,6 +69,12 @@ Both phones need iOS 16.4 or newer. **A** is yours, **B** is your partner's.
 24. B: open that promise → tap heart, hug or kiss. A gets the push and sees the emoji float.
 25. A: turn on Airplane Mode, seal and send a promise → "Saved to send". Turn it off and open the app: B gets it.
 
+
+### Always the same (the mailbox)
+28. Both phones: open the app once after updating. ⚙️ says "Our two books stay the same, always ♥". Promises that differed before now match.
+29. B: turn notifications for the app off in iPhone Settings. A: write, seal and send. B: just open the app: the promise is waiting.
+30. B: seal it while A has the app open on the home screen: A sees it change by itself within about 10 seconds.
+31. A: tear up a promise B has not sealed: it goes from B's book too. One you both sealed stays in B's book.
 
 ### Invitation
 26. ⚙️ → **Send Amazing Jan the invitation**. On her phone: open the link, then **Share → Add to Home Screen**, open the new icon and check ⚙️ shows the phone as hers.

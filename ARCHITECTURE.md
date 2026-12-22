@@ -17,16 +17,17 @@ Classic scripts, loaded with `defer` in this order. Each new module injects its 
 | `envelope.js` | `window.Envelope`: bitmap envelope, wax colours, "kept" stamp, `thumb`, `sealBitmap` |
 | `js/fx.js` | `window.Fx`: balloons, dust and bursts on two canvases |
 | `app.js` | Core app and `window.MP`: data model, overlays, editor, stage, links, backup |
-| `js/sync.js` | `window.Sync`: push, pairing, retry queue, receipts, reactions, daily reminders |
+| `js/mailbox.js` | `window.Mailbox`: keeps both phones' books the same through the Worker's encrypted mailbox |
+| `js/sync.js` | `window.Sync`: push, pairing, retry queue, receipts, reactions |
 | `js/ux.js` | Onboarding, long-press menu, service worker registration and update prompt, offline banner |
 | `js/features.js` | Postcard, PDF book, kept moments, memories timeline, wax/monogram, photo splash settings |
 | `js/debug.js` | FPS / long-task overlay, only with `?debug=1` |
 | `sw.js` | Versioned precache (cache-first), push, notification clicks |
-| `worker/worker.js` | Cloudflare Worker: Web Push relay, couple registry (KV), reminder cron |
+| `worker/worker.js` | Cloudflare Worker: Web Push relay and the shared mailbox (D1, `worker/schema.sql`) |
 
 ### `window.MP`
 
-State (`state`, `save`, `render`, `migrate`, `restore`), UI (`toast`, `openOverlay`, `closeOverlay`, `makeSheet`), actions (`openEditor`, `viewSealed`, `askTearUp`, `tearUp`, `shareLetter`, `linkFor`), `addLinkHandler(name, fn)` for `#name=<base64url JSON>` links, and events via `on`: `ready`, `render`, `settings`, `save-settings`, `view`, `received`, `sealed`, `kept`, `deleted`, `backup`, `restored`.
+State (`state`, `save`, `render`, `migrate`, `restore`), UI (`toast`, `openOverlay`, `closeOverlay`, `makeSheet`), actions (`openEditor`, `viewSealed`, `askTearUp`, `tearUp`, `shareLetter`, `linkFor`), `addLinkHandler(name, fn)` for `#name=<base64url JSON>` links, and events via `on`: `ready`, `render`, `settings`, `save-settings`, `view`, `received`, `sealed`, `kept`, `deleted`, `backup`, `restored`, `saved` (after every `save()`).
 
 ## Overlay manager (`app.js`)
 
@@ -46,14 +47,14 @@ One stack holds every overlay (sheets and the stage). The last one opened is on 
 ## Data model and migrations
 
 `localStorage['ourPromises.v1']` (the key keeps its old name) =
-`{v:2, names, seals, since, me, code, list, push, style:{wax,mono}, daily:{on,time,anniv}, couple, outbox, trash?}`
+`{v:2, names, seals, since, me, code, list, push, style:{wax,mono}, daily:{on,time,anniv}, couple, outbox, gone, trash?}` (`gone`: ids of torn-up promises, so they never come back from the other phone)
 
-`promise = {id, created, text, note, who, kept, sealedAt?, mA?, mB?, sigA?, sigB?, keptAt?, keptNote?, keptPhoto?, reactions?, openedAt?, openedSent?}`.
+`promise = {id, created, text, note, who, kept, sealedAt?, mA?, mB?, sigA?, sigB?, keptAt?, keptNote?, keptPhoto?, reactions?, openedAt?, openedSent?, openedOn?, keptT?}`.
 `mA/mB` are mark recipes `{p,s,dx,dy,t}`; images are regenerated deterministically (`sigA/sigB` legacy PNGs still display). Kept photos live in IndexedDB (`photo:<id>`) and travel inside backups.
 
 `migrate()` fills missing fields and never drops unknown keys. `restore()` merges any version of a backup and never copies this device's push subscription. Tests: `tests/e2e/core.spec.js` (v0, v1, v2).
 
-`push = {mySub, partnerSub, relay:{url,key}, announced, partnerGone?, relayPartner?, receipts?}`
+`push = {mySub, partnerSub, relay:{url,key}, announced, hello?, partnerGone?, receipts?}`
 
 Known limitation: a promise sealed only with legacy `sigA/sigB` images cannot travel in a link.
 
@@ -70,15 +71,27 @@ Every link goes through `handleUrl()`. On boot and on `hashchange` the hash is r
 
 ```
 A's phone ──POST /send  X-App-Key──▶ Worker ──Web Push (VAPID + aes128gcm)──▶ Apple/FCM ──▶ B's phone
-A's phone ──POST /couple─────────▶ Worker ──▶ KV COUPLES ◀── cron */5 (daily reminder, anniversary)
+A's phone ──POST /sync (encrypted)─▶ Worker ──▶ D1 mailbox ◀──POST /sync── B's phone (on opening, every 8 s while open)
 ```
 
-* Secrets: `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `APP_KEY` (plus optional `APP_KEYS` during rotation). KV stores only subscriptions and reminder preferences, never promise text or names.
-* The app works against the older relay; reminders and subscription self-repair need the new one plus KV.
-* On launch the app re-subscribes if the subscription changed and tells the partner. A `gone` partner is marked once, never retried in a loop.
+* Secrets: `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `APP_KEY` (plus optional `APP_KEYS` during rotation). `/send` stores nothing.
+* A notification is only a nudge. The mailbox (below) is what keeps the books the same, so a missed one loses nothing.
+* Against a relay without a mailbox (404/501) pushes, pairing links and the service worker's `mp-inbox` still work.
+* On launch the app re-subscribes if the subscription changed and tells the partner (through the mailbox, or a push if the other phone was never seen there). A `gone` partner is marked once, never retried in a loop.
 * Failed sends (offline, 429, 5xx) wait in `state.outbox` (one per tag, 3 days) and are flushed on `online`, launch and visibility.
-* `/send` and `/couple` are rate limited per IP, per isolate (best effort).
+* `/send` and `/sync` are rate limited per IP, per isolate (best effort).
 * Setup and key rotation: `worker/README.md`.
+
+## Mailbox (`js/mailbox.js`)
+
+State, not events: each install (`dev`, random) uploads its own latest copy of every promise that carries a seal, and collects every other install's copies in the same box. Anything missed earlier repairs itself on the next round.
+
+* **Keys.** The 128-bit couple id travels only in the pairing link/notification. The phone derives from it the box name, the item ids and the AES-GCM key by hashing. The Worker gets the hashes and ciphertext, never the couple id, so D1 holds nothing readable. (A notification's text does pass through `/send` in the clear, unstored.)
+* **Rows.** One per install and promise, `INSERT OR REPLACE`; the auto-increment `seq` is the cursor. Rows older than 30 days are deleted by a daily cron.
+* **What travels:** text, seals, sealed date, kept, opened, my reactions, and one `me` row (who, push subscription, "together since"). Kept notes, photos and unsealed drafts never leave the phone.
+* **When:** at once on sealing or sending, 250 ms after any `save()` that changed something shared, on opening, on `online`, and every 8 s while visible. Fingerprints of what was uploaded (`localStorage.mpMailbox.v1`, not in backups) keep quiet rounds empty.
+* **Merging:** seals are only ever added. Kept: latest change wins (`keptT`). Torn up: removes it from the other phone only if that phone has not sealed it. Rounds pause while Undo is showing.
+* **Pairing** is one-link: the `me` row tells each phone the other's current subscription. A phone not seen before makes everyone upload the whole book again. Phones paired before the mailbox existed say hello once by push, and both settle on the smaller couple id.
 
 ## Service worker and releases
 

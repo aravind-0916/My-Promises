@@ -1,18 +1,21 @@
-/* My promises: Web Push relay (Cloudflare Worker, free plan).
+/* My promises: Web Push relay and shared mailbox (Cloudflare Worker, free plan).
  *
- *   GET  /health        -> {ok, configured, reminders}
- *   POST /send          -> {subscription:{endpoint,keys:{p256dh,auth}}, title, body, url, tag}
- *   POST /couple        -> {couple, who:'a'|'b', subscription, prefs:{daily,time,anniv,since}}  => {ok, partner}
- *   POST /couple/leave  -> {couple, who}
- *   cron (every 5 min)  -> "Today's promise" at each phone's IST time, and the anniversary
+ *   GET  /health  -> {ok, configured, mailbox}
+ *   POST /send    -> {subscription:{endpoint,keys:{p256dh,auth}}, title, body, url, tag}
+ *   POST /sync    -> {box, dev, since, items:[{id, data}]}  => {ok, items:[{seq, id, data}], cursor, more}
+ *   POST /sync/leave -> {box, dev}
+ *   cron (daily)  -> deletes mailbox rows older than 30 days
  *
  * Secrets (never in git): VAPID_PRIVATE_KEY, VAPID_PUBLIC_KEY, VAPID_SUBJECT (mailto:...), APP_KEY
- * Optional: APP_KEYS (comma-separated extra keys, for rotation), ALLOWED_ORIGIN, APP_URL (opened by reminders)
- * KV binding: COUPLES (only needed for /couple and reminders)
+ * Optional: APP_KEYS (comma-separated extra keys, for rotation), ALLOWED_ORIGIN
+ * D1 binding: DB (tables in schema.sql; only needed for /sync)
+ *
+ * The mailbox: each phone (`dev`) stores its own latest copy of each promise under `id`, and collects what every other
+ * phone in the same `box` stored after `since`. `data` is AES-GCM ciphertext made on the phone; `box` and `id` are hashes.
+ * The key never comes here, so the database holds nothing readable.
  *
  * Implements RFC 8030 (Web Push), RFC 8292 (VAPID, ES256 JWT) and RFC 8291 (aes128gcm payload encryption)
- * with WebCrypto only. /send stores nothing. KV holds push subscriptions and reminder settings only:
- * no promise text, no names. Nothing is logged. */
+ * with WebCrypto only. /send stores nothing. Nothing is logged. */
 
 const DEFAULT_ORIGIN = 'https://aravind-0916.github.io';
 const MAX_BODY = 8 * 1024;          // request body cap
@@ -69,11 +72,11 @@ const keyOk = (env, given) => appKeys(env).reduce((ok, k) => safeEq(given, k) ||
 const hasVapid = (env) => !!(env.VAPID_PRIVATE_KEY && env.VAPID_PUBLIC_KEY && env.VAPID_SUBJECT);
 
 /* Best-effort per-IP limit, held in memory by one isolate (no KV writes, resets when the isolate is recycled). */
-const LIMITS = { '/send': 30, '/couple': 20, '/couple/leave': 20 };
+const LIMITS = { '/send': 30, '/sync': 120, '/sync/leave': 20 }; // two phones on one Wi-Fi share an address
 const hits = new Map();
 export function rateLimited(ip, path, now = Date.now()) {
   if (!ip) return false; // Cloudflare always sets cf-connecting-ip
-  const k = path.split('/')[1] + ' ' + ip;
+  const k = path + ' ' + ip;
   let h = hits.get(k);
   if (!h || now - h.t >= 60000) { if (hits.size > 5000) hits.clear(); h = { t: now, n: 0 }; hits.set(k, h); }
   return ++h.n > LIMITS[path];
@@ -101,88 +104,33 @@ async function deliver(env, sub, payload, ttl = 86400) {
   return { status: res.status, ok: res.status >= 200 && res.status < 300, gone: res.status === 404 || res.status === 410 };
 }
 
-/* ---------- couples (KV) ---------- */
-const COUPLE_ID = /^[A-Za-z0-9_-]{22,64}$/;
-const key = (couple) => 'c:' + couple;
-const cleanPrefs = (v) => ((p) => ({
-  daily: p.daily === true,
-  time: /^([01]\d|2[0-3]):[0-5]\d$/.test(p.time) ? p.time : '08:00',
-  anniv: p.anniv === true,
-  since: /^\d{4}-\d{2}-\d{2}$/.test(p.since) ? p.since : '',
-}))(v && typeof v === 'object' ? v : {});
-/* the schedule is copied into KV metadata so the cron can find who is due from list() alone */
-const metaOf = (rec) => { const m = {}; for (const w of ['a', 'b']) if (rec[w]) { const p = rec[w].p; if (p.daily || p.anniv) m[w] = [p.daily ? 1 : 0, p.time, p.anniv ? 1 : 0, p.since]; } return m; };
-async function writeCouple(env, couple, rec) {
-  if (!rec.a && !rec.b) return env.COUPLES.delete(key(couple));
-  return env.COUPLES.put(key(couple), JSON.stringify(rec), { metadata: metaOf(rec) });
-}
-const readCouple = async (env, couple) => (await env.COUPLES.get(key(couple), 'json')) || {};
+/* ---------- mailbox (D1) ---------- */
+const MAX_SYNC = 96 * 1024, MAX_ITEMS = 50, MAX_DATA = 8000, MAX_ROWS = 4000, PAGE = 100;
+export const KEEP_MS = 30 * 864e5;
+const HEX = /^[0-9a-f]{16,64}$/, DATA = /^[A-Za-z0-9_-]+$/;
 
-async function coupleRoute(path, msg, env, reply) {
-  if (!env.COUPLES) return reply({ ok: false, error: 'reminders not set up' }, 501);
-  if (!msg || typeof msg.couple !== 'string' || !COUPLE_ID.test(msg.couple) || (msg.who !== 'a' && msg.who !== 'b')) return reply({ ok: false, error: 'bad request' }, 400);
-  const { couple, who } = msg, partner = who === 'a' ? 'b' : 'a';
-  const rec = await readCouple(env, couple);
-  if (path === '/couple/leave') {
-    if (rec[who]) { delete rec[who]; await writeCouple(env, couple, rec); }
+async function syncRoute(path, msg, env, reply, now = Date.now()) {
+  if (!env.DB) return reply({ ok: false, error: 'mailbox not set up' }, 501);
+  if (!msg || !HEX.test(msg.box) || msg.box.length !== 64 || !HEX.test(msg.dev)) return reply({ ok: false, error: 'bad request' }, 400);
+  const { box, dev } = msg;
+  if (path === '/sync/leave') {
+    await env.DB.prepare('DELETE FROM mailbox WHERE box = ? AND dev = ?').bind(box, dev).run();
     return reply({ ok: true });
   }
-  const c = checkSub(msg.subscription);
-  if (c.error) return reply({ ok: false, error: c.error }, 400);
-  if (c.sub.endpoint.length > 1000 || c.sub.keys.p256dh.length > 200 || c.sub.keys.auth.length > 64) return reply({ ok: false, error: 'bad subscription' }, 400);
-  const next = { s: c.sub, p: cleanPrefs(msg.prefs) };
-  let changed = JSON.stringify(rec[who]) !== JSON.stringify(next);
-  rec[who] = next;
-  if (rec[partner] && rec[partner].s.endpoint === c.sub.endpoint) { delete rec[partner]; changed = true; } // this phone switched sides
-  if (changed) await writeCouple(env, couple, rec); // free plan: KV writes are limited, so only on change
-  return reply({ ok: true, partner: rec[partner] ? rec[partner].s : null });
-}
-
-/* ---------- reminders (cron) ---------- */
-const SLOT = 5 * 60 * 1000, IST = 330 * 60 * 1000;
-const slotTime = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + (m - (m % 5)); };
-/* Which messages are due for one phone in the 5-minute slot of `scheduledTime`? Stateless: each slot matches once. */
-export function dueNow([daily, time, anniv, since], scheduledTime) {
-  const d = new Date(Math.floor(scheduledTime / SLOT) * SLOT + IST); // read with getUTC*: India wall-clock
-  const now = d.getUTCHours() * 60 + d.getUTCMinutes();
-  const out = [];
-  if (daily && now === slotTime(time)) out.push({ kind: 'daily' });
-  if (anniv && since && now === slotTime(daily ? time : '09:00')) {
-    const [y, m, day] = since.split('-').map(Number);
-    const year = d.getUTCFullYear(), leap = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
-    const onDay = m === 2 && day === 29 && !leap ? 28 : day;
-    if (year > y && d.getUTCMonth() + 1 === m && d.getUTCDate() === onDay) out.push({ kind: 'anniv', years: year - y });
+  const items = msg.items === undefined ? [] : msg.items, since = msg.since === undefined ? 0 : msg.since;
+  if (!Array.isArray(items) || items.length > MAX_ITEMS || !Number.isSafeInteger(since) || since < 0) return reply({ ok: false, error: 'bad request' }, 400);
+  for (const i of items) if (!i || !HEX.test(i.id) || typeof i.data !== 'string' || i.data.length > MAX_DATA || !DATA.test(i.data)) return reply({ ok: false, error: 'bad item' }, 400);
+  if (items.length) {
+    const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM mailbox WHERE box = ?').bind(box).first();
+    if (n + items.length > MAX_ROWS) return reply({ ok: false, error: 'mailbox full' }, 507);
+    // REPLACE gives the row a new, higher seq (AUTOINCREMENT), so the other phone sees it as news
+    const put = env.DB.prepare('INSERT OR REPLACE INTO mailbox (box, dev, id, data, at) VALUES (?, ?, ?, ?, ?)');
+    await env.DB.batch(items.map((i) => put.bind(box, dev, i.id, i.data, now)));
   }
-  return out;
+  const { results } = await env.DB.prepare('SELECT seq, id, data FROM mailbox WHERE box = ? AND seq > ? AND dev <> ? ORDER BY seq LIMIT ?').bind(box, since, dev, PAGE).all();
+  return reply({ ok: true, items: results, cursor: results.length ? results[results.length - 1].seq : since, more: results.length === PAGE });
 }
-function reminder(env, due) {
-  const url = env.APP_URL || (env.ALLOWED_ORIGIN || DEFAULT_ORIGIN) + '/My-Promises/';
-  return JSON.stringify(due.kind === 'daily'
-    ? { title: "Today's promise \u2665", body: 'Open your promise book to see it.', url, tag: 'daily' }
-    : { title: 'Happy anniversary \u2665', body: `${due.years} year${due.years === 1 ? '' : 's'} together today.`, url, tag: 'anniversary' });
-}
-export async function runReminders(env, scheduledTime) {
-  if (!env.COUPLES || !hasVapid(env)) return;
-  let cursor;
-  do {
-    const page = await env.COUPLES.list({ prefix: 'c:', cursor });
-    for (const k of page.keys) {
-      const due = [];
-      for (const w of ['a', 'b']) if (k.metadata && k.metadata[w]) for (const d of dueNow(k.metadata[w], scheduledTime)) due.push([w, d]);
-      if (!due.length) continue;
-      try {
-        const couple = k.name.slice(2), rec = await readCouple(env, couple), gone = new Set();
-        for (const [w, d] of due) {
-          if (!rec[w] || gone.has(w)) continue;
-          const r = await deliver(env, rec[w].s, reminder(env, d), 12 * 3600);
-          if (r.gone) gone.add(w);
-        }
-        if (gone.size) { for (const w of gone) delete rec[w]; await writeCouple(env, couple, rec); }
-      } catch (e) { /* one broken record must not stop the others */ }
-    }
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-}
+export const purge = (env, now = Date.now()) => (env.DB ? env.DB.prepare('DELETE FROM mailbox WHERE at < ?').bind(now - KEEP_MS).run() : Promise.resolve());
 
 export default {
   async fetch(request, env) {
@@ -191,7 +139,7 @@ export default {
     const url = new URL(request.url), path = url.pathname;
     const reply = (obj, status = 200) => json(obj, status, cors);
     if (request.method === 'OPTIONS') return new Response(null, { status: request.headers.get('origin') === origin ? 204 : 403, headers: cors });
-    if (path === '/health' && request.method === 'GET') return reply({ ok: true, configured: hasVapid(env) && appKeys(env).length > 0, reminders: !!env.COUPLES });
+    if (path === '/health' && request.method === 'GET') return reply({ ok: true, configured: hasVapid(env) && appKeys(env).length > 0, mailbox: !!env.DB });
     if (!Object.prototype.hasOwnProperty.call(LIMITS, path) || request.method !== 'POST') return reply({ ok: false, error: 'not found' }, 404);
 
     const reqOrigin = request.headers.get('origin');
@@ -201,12 +149,12 @@ export default {
     if (!hasVapid(env)) return reply({ ok: false, error: 'worker not configured' }, 500);
 
     const raw = await request.text();
-    if (raw.length > MAX_BODY) return reply({ ok: false, error: 'body too large' }, 413);
+    if (raw.length > (path === '/sync' ? MAX_SYNC : MAX_BODY)) return reply({ ok: false, error: 'body too large' }, 413);
     let msg; try { msg = JSON.parse(raw); } catch { return reply({ ok: false, error: 'bad json' }, 400); }
 
     if (path !== '/send') {
-      try { return await coupleRoute(path, msg, env, reply); }
-      catch (e) { return reply({ ok: false, error: 'storage unavailable' }, 503); } // e.g. the daily KV quota
+      try { return await syncRoute(path, msg, env, reply); }
+      catch (e) { return reply({ ok: false, error: 'storage unavailable' }, 503); } // e.g. the daily free-plan quota
     }
     const c = checkSub(msg && msg.subscription);
     if (c.error) return reply({ ok: false, error: c.error }, 400);
@@ -216,9 +164,5 @@ export default {
     if (r.error) return reply({ ok: false, error: r.error }, r.code);
     return reply({ ok: r.ok, status: r.status, gone: r.gone });
   },
-  async scheduled(event, env, ctx) {
-    const run = runReminders(env, event.scheduledTime);
-    if (ctx && ctx.waitUntil) ctx.waitUntil(run);
-    await run;
-  },
+  async scheduled(event, env) { await purge(env, event.scheduledTime); },
 };

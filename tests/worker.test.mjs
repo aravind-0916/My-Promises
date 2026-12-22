@@ -150,96 +150,57 @@ test('CPU budget: one encrypt+sign is far below the 10 ms free-plan limit', asyn
   const per = (performance.now() - t) / 20; console.log(`  ~${per.toFixed(2)} ms per message (Node; Workers bill CPU time only)`); assert.ok(per < 10);
 });
 
-/* ---------- couples, reminders, key rotation, rate limiting ---------- */
-import { dueNow, runReminders, rateLimited } from '../worker/worker.js';
+/* ---------- mailbox, key rotation, rate limiting ---------- */
+import { purge, rateLimited, KEEP_MS } from '../worker/worker.js';
+import { fakeD1 } from './d1.mjs';
 
-function fakeKV() {
-  const m = new Map(), stats = { put: 0, del: 0, get: 0, list: 0 };
-  return {
-    m, stats,
-    async get(k, type) { stats.get++; const v = m.get(k); return v ? (type === 'json' ? JSON.parse(v.value) : v.value) : null; },
-    async put(k, value, o = {}) { stats.put++; m.set(k, { value, metadata: o.metadata }); },
-    async delete(k) { stats.del++; m.delete(k); },
-    async list({ prefix }) { stats.list++; return { keys: [...m].filter(([k]) => k.startsWith(prefix)).map(([name, v]) => ({ name, metadata: v.metadata })), list_complete: true }; },
-  };
-}
-const CID = 'a'.repeat(32);
+const BOX = 'ab'.repeat(32), A = 'a1'.repeat(12), B = 'b2'.repeat(12), ID = (n) => String(n).padStart(32, '0');
 const subAt = async (n) => { const s = await makeSubscription(); s.subscription.endpoint = ENDPOINT + '-' + n; return s; };
-const couple = (env, body, path = '/couple', headers = {}) => worker.fetch(req(path, { headers: { 'x-app-key': env.APP_KEY, ...headers }, body }), env);
-const ist = (s) => Date.parse(s + '+05:30');
+const sync = (env, body, path = '/sync', headers = {}) => worker.fetch(req(path, { headers: { 'x-app-key': env.APP_KEY, ...headers }, body }), env);
+const got = async (env, body) => (await sync(env, body)).json();
 
-test('/couple needs key, origin, an allowed endpoint and the KV binding', async () => {
-  const env = { ...(await makeKeys()), COUPLES: fakeKV() }, a = await subAt('a');
-  const body = { couple: CID, who: 'a', subscription: a.subscription, prefs: {} };
-  assert.equal((await couple(env, body, '/couple', { 'x-app-key': 'no' })).status, 401);
-  assert.equal((await couple(env, body, '/couple', { origin: 'https://evil.example' })).status, 403);
-  assert.equal((await couple(env, { ...body, couple: 'short' })).status, 400);
-  assert.equal((await couple(env, { ...body, who: 'z' })).status, 400);
-  assert.equal((await couple(env, { ...body, subscription: { endpoint: 'https://internal.example/x', keys: a.subscription.keys } })).status, 400);
-  assert.equal((await couple({ ...env, COUPLES: undefined }, body)).status, 501);
-  assert.equal(env.COUPLES.stats.put, 0);
+test('/sync needs key, origin, valid ids and the database', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() }, body = { box: BOX, dev: A, since: 0, items: [{ id: ID(1), data: 'AAAA' }] };
+  assert.equal((await sync(env, body, '/sync', { 'x-app-key': 'no' })).status, 401);
+  assert.equal((await sync(env, body, '/sync', { origin: 'https://evil.example' })).status, 403);
+  for (const bad of [{ box: 'short' }, { box: undefined }, { dev: "x' OR 1=1" }, { since: -1 }, { since: '5' }, { items: 'x' }, { items: [{ id: 'nope', data: 'AAAA' }] }, { items: [{ id: ID(1), data: '{"text":"plain"}' }] }, { items: [{ id: ID(1), data: 'A'.repeat(8001) }] }, { items: Array(51).fill({ id: ID(1), data: 'AAAA' }) }]) assert.equal((await sync(env, { ...body, ...bad })).status, 400, JSON.stringify(bad).slice(0, 60));
+  assert.equal((await sync({ ...env, DB: undefined }, body)).status, 501);
+  assert.equal((await sync({ ...env, DB: { prepare() { throw new Error('quota'); } } }, body)).status, 503);
+  assert.equal(env.DB.count(), 0);
+  const h = await (await worker.fetch(req('/health', { method: 'GET' }), env)).json(); assert.equal(h.mailbox, true);
 });
 
-test('/couple upserts, returns the partner, stores nothing extra and writes only on change; leave removes', async () => {
-  const env = { ...(await makeKeys()), COUPLES: fakeKV() }, a = await subAt('a'), b = await subAt('b');
-  const A = { couple: CID, who: 'a', subscription: { ...a.subscription, secretNote: 'x' }, prefs: { daily: true, time: '07:30', anniv: true, since: '2024-02-14', names: 'x', text: 'y' }, name: 'n' };
-  assert.deepEqual(await (await couple(env, A)).json(), { ok: true, partner: null });
-  await couple(env, A); assert.equal(env.COUPLES.stats.put, 1, 'no write when nothing changed');
-  const r = await (await couple(env, { couple: CID, who: 'b', subscription: b.subscription, prefs: {} })).json();
-  assert.equal(r.partner.endpoint, a.subscription.endpoint);
-  const stored = env.COUPLES.m.get('c:' + CID);
-  assert.ok(!/secretNote|names|"text"|"name"/.test(stored.value), stored.value);
-  assert.deepEqual(stored.metadata, { a: [1, '07:30', 1, '2024-02-14'] });
-  await couple(env, { couple: CID, who: 'b' }, '/couple/leave');
-  assert.equal(JSON.parse(env.COUPLES.m.get('c:' + CID).value).b, undefined);
-  await couple(env, { couple: CID, who: 'a' }, '/couple/leave');
-  assert.equal(env.COUPLES.m.size, 0);
+test('/sync gives each phone what the others stored, once, newest version only', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() };
+  assert.deepEqual(await got(env, { box: BOX, dev: A, since: 0, items: [{ id: ID(1), data: 'one' }, { id: ID(2), data: 'two' }] }), { ok: true, items: [], cursor: 0, more: false }, 'never my own');
+  const r = await got(env, { box: BOX, dev: B, since: 0, items: [{ id: ID(1), data: 'hers' }] });
+  assert.deepEqual(r.items.map((i) => [i.id, i.data]), [[ID(1), 'one'], [ID(2), 'two']]);
+  assert.deepEqual((await got(env, { box: BOX, dev: B, since: r.cursor })).items, [], 'nothing twice');
+  assert.deepEqual((await got(env, { box: BOX, dev: A, since: 0 })).items.map((i) => i.data), ['hers']);
+  await got(env, { box: BOX, dev: A, since: 0, items: [{ id: ID(1), data: 'one-b' }] });
+  assert.equal(env.DB.count(), 3, 'replaced, not added');
+  const r2 = await got(env, { box: BOX, dev: B, since: r.cursor }); assert.deepEqual(r2.items.map((i) => i.data), ['one-b']); assert.ok(r2.cursor > r.cursor);
+  assert.deepEqual((await got(env, { box: 'cd'.repeat(32), dev: B, since: 0 })).items, [], 'other couples see nothing');
 });
 
-test('one phone switching sides does not stay registered twice', async () => {
-  const env = { ...(await makeKeys()), COUPLES: fakeKV() }, a = await subAt('a');
-  await couple(env, { couple: CID, who: 'a', subscription: a.subscription });
-  assert.equal((await (await couple(env, { couple: CID, who: 'b', subscription: a.subscription })).json()).partner, null);
-  assert.equal(JSON.parse(env.COUPLES.m.get('c:' + CID).value).a, undefined);
+test('/sync pages long books', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() };
+  for (let k = 0; k < 5; k++) await got(env, { box: BOX, dev: A, items: Array.from({ length: 50 }, (_, i) => ({ id: ID(k * 50 + i), data: 'x' + (k * 50 + i) })) });
+  let since = 0, all = [], r; do { r = await got(env, { box: BOX, dev: B, since }); all.push(...r.items.map((i) => i.data)); since = r.cursor; } while (r.more);
+  assert.equal(all.length, 250); assert.equal(new Set(all).size, 250);
 });
 
-test('dueNow: IST times, one slot per day, anniversary and Feb 29', () => {
-  const p = [1, '08:00', 0, ''];
-  assert.deepEqual(dueNow(p, ist('2026-03-10T08:00:00')), [{ kind: 'daily' }]);
-  assert.deepEqual(dueNow(p, ist('2026-03-10T08:04:59')), [{ kind: 'daily' }], 'late tick, same slot');
-  assert.deepEqual(dueNow(p, ist('2026-03-10T08:05:00')), []);
-  assert.deepEqual(dueNow(p, ist('2026-03-10T07:55:00')), []);
-  let n = 0; for (let t = ist('2026-03-10T00:00:00'); t < ist('2026-03-11T00:00:00'); t += 300000) n += dueNow([1, '00:00', 0, ''], t).length;
-  assert.equal(n, 1);
-  const an = [0, '21:00', 1, '2024-02-14'];
-  assert.deepEqual(dueNow(an, ist('2026-02-14T09:00:00')), [{ kind: 'anniv', years: 2 }], '09:00 when daily is off');
-  assert.deepEqual(dueNow(an, ist('2024-02-14T09:00:00')), [], 'not on the day itself');
-  assert.deepEqual(dueNow(an, ist('2026-02-15T09:00:00')), []);
-  assert.deepEqual(dueNow([1, '21:00', 1, '2024-02-14'], ist('2026-02-14T21:00:00')).map((d) => d.kind), ['daily', 'anniv']);
-  const leap = [0, '08:00', 1, '2024-02-29'];
-  assert.deepEqual(dueNow(leap, ist('2026-02-28T09:00:00')), [{ kind: 'anniv', years: 2 }]);
-  assert.deepEqual(dueNow(leap, ist('2028-02-28T09:00:00')), []);
-  assert.deepEqual(dueNow(leap, ist('2028-02-29T09:00:00')), [{ kind: 'anniv', years: 4 }]);
+test('/sync/leave removes only that phone; the daily job deletes what is older than 30 days', async () => {
+  const env = { ...(await makeKeys()), DB: fakeD1() }, now = Date.now();
+  await got(env, { box: BOX, dev: A, items: [{ id: ID(1), data: 'a' }] }); await got(env, { box: BOX, dev: B, items: [{ id: ID(1), data: 'b' }] });
+  assert.equal((await sync(env, { box: BOX, dev: A }, '/sync/leave')).status, 200); assert.equal(env.DB.count(), 1);
+  await purge(env, now + KEEP_MS - 60000); assert.equal(env.DB.count(), 1);
+  await worker.scheduled({ scheduledTime: now + KEEP_MS + 60000 }, env); assert.equal(env.DB.count(), 0);
 });
 
-test('cron sends due reminders, reads nothing otherwise, and removes gone subscriptions', async () => {
-  const env = { ...(await makeKeys()), COUPLES: fakeKV() }, a = await subAt('a'), b = await subAt('b');
-  await couple(env, { couple: CID, who: 'a', subscription: a.subscription, prefs: { daily: true, time: '08:00' } });
-  await couple(env, { couple: CID, who: 'b', subscription: b.subscription, prefs: {} });
-  let m = mockPush(201);
-  try {
-    env.COUPLES.stats.get = env.COUPLES.stats.put = 0;
-    await runReminders(env, ist('2026-03-10T07:00:00'));
-    assert.deepEqual([m.calls.length, env.COUPLES.stats.get, env.COUPLES.stats.put], [0, 0, 0]);
-    await worker.scheduled({ scheduledTime: ist('2026-03-10T08:00:00') }, env, { waitUntil() {} });
-    assert.equal(m.calls.length, 1); assert.equal(m.calls[0].url, a.subscription.endpoint);
-    const plain = JSON.parse(await decrypt(new Uint8Array(m.calls[0].init.body), a.kp, a.pub, a.auth));
-    assert.equal(plain.title, "Today's promise \u2665"); assert.equal(env.COUPLES.stats.put, 0, 'no writes per tick');
-  } finally { m.restore(); }
-  m = mockPush(410);
-  try { await runReminders(env, ist('2026-03-11T08:00:00')); } finally { m.restore(); }
-  const rec = JSON.parse(env.COUPLES.m.get('c:' + CID).value);
-  assert.equal(rec.a, undefined); assert.ok(rec.b);
+test('/sync reads use the indexes, not a table scan', async () => {
+  const plan = fakeD1().plan('SELECT seq, id, data FROM mailbox WHERE box = ? AND seq > ? AND dev <> ? ORDER BY seq LIMIT ?');
+  assert.match(plan, /USING INDEX mailbox_seq/); assert.doesNotMatch(plan, /SCAN|TEMP B-TREE/);
 });
 
 test('APP_KEYS are accepted alongside APP_KEY (rotation)', async () => {
@@ -251,11 +212,11 @@ test('APP_KEYS are accepted alongside APP_KEY (rotation)', async () => {
   } finally { m.restore(); }
 });
 
-test('rate limit per IP for /send and /couple, resetting each minute', async () => {
+test('rate limit per IP per route, resetting each minute', async () => {
   for (let i = 0; i < 30; i++) assert.equal(rateLimited('1.1.1.1', '/send', 1000), false);
   assert.equal(rateLimited('1.1.1.1', '/send', 2000), true);
   assert.equal(rateLimited('2.2.2.2', '/send', 2000), false);
-  assert.equal(rateLimited('1.1.1.1', '/couple', 2000), false);
+  assert.equal(rateLimited('1.1.1.1', '/sync', 2000), false);
   assert.equal(rateLimited('1.1.1.1', '/send', 62000), false);
   const env = await makeKeys(); let last;
   for (let i = 0; i < 31; i++) last = await worker.fetch(req('/send', { headers: { 'cf-connecting-ip': '9.9.9.9', 'x-app-key': 'wrong' }, body: {} }), env);

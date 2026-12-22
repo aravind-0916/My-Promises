@@ -23,7 +23,7 @@ const KEY='ourPromises.v1',DEF={a:'Aravi',b:'Amazing Jan'};
 /* migrate: fill in every field an older save may lack, never drop anything (sigA/sigB, code and unknown keys survive) */
 const WAXES=['crimson','rose','navy','emerald'],obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 function migrate(s){
- const o={v:2,names:{...DEF},seals:{a:'ARAV',b:'JAN'},since:'',me:'a',code:'',list:[],push:{},style:{wax:'crimson',mono:''},daily:{on:false,time:'08:00',anniv:false},couple:'',outbox:[]};
+ const o={v:2,names:{...DEF},seals:{a:'ARAV',b:'JAN'},since:'',me:'a',code:'',list:[],push:{},style:{wax:'crimson',mono:''},daily:{on:false,time:'08:00',anniv:false},couple:'',outbox:[],gone:[]};
  if(!s||typeof s!=='object'||!Array.isArray(s.list))return o;
  const r={...o,...s,v:2};
  r.names={...DEF,...obj(s.names)};r.seals={...o.seals,...obj(s.seals)};
@@ -33,6 +33,7 @@ function migrate(s){
  if(r.me!=='a'&&r.me!=='b')r.me='a';
  if(!r.push||typeof r.push!=='object')r.push={};
  if(!Array.isArray(r.outbox))r.outbox=[];
+ if(!Array.isArray(r.gone))r.gone=[];
  if(typeof r.couple!=='string')r.couple='';
  if(typeof r.since!=='string'||!/^\d{4}-\d\d-\d\d$/.test(r.since))r.since='';
  for(const o2 of[r.names,r.seals])for(const k of['a','b'])o2[k]=String(o2[k]??'');
@@ -44,7 +45,7 @@ let firstRun=false,state=migrate(null);
 try{const raw=localStorage.getItem(KEY);firstRun=!raw;state=migrate(JSON.parse(raw||'null'))}catch(e){}
 /* her invitation (…/?for=jan): this phone is hers. Applied once, and never to a phone that already has a book or a partner. */
 try{if(/[?&]for=jan(&|$)/.test(location.search)&&!localStorage.getItem('mpInvited')&&!state.list.length&&!state.push.partnerSub){state.me='b';localStorage.setItem('mpInvited','1');localStorage.setItem(KEY,JSON.stringify(state))}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Phone storage is full. Save a backup.')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){toast('Phone storage is full. Save a backup.')}emit('saved')};
 const other=k=>k==='a'?'b':'a';
 const sealName=k=>(state.seals?.[k]||(k==='a'?'ARAV':'JAN')).toUpperCase();
 const monogram=()=>state.style.mono||`${sealName('a')[0]} ♥ ${sealName('b')[0]}`;
@@ -151,7 +152,8 @@ function thumbOf(p){
  return Object.assign(document.createElement('div'),{className:'fallbackEnv',textContent:'💌'});
 }
 function tintCrest(){const w=window.Envelope?.WAX?.[wax()],st=document.querySelectorAll('#wx stop');if(w&&st.length===3)[w.light,w.mid,w.dark].forEach((c,i)=>st[i].setAttribute('stop-color',c))}
-function render(){
+function render(news){
+ if(typeof news==='string')fresh=news;
  renderHead();tintCrest();
  const L=state.list,me=state.me||'a';
  const shown=L.slice().sort((a,b)=>(b.sealedAt||b.created)-(a.sealedAt||a.created));
@@ -254,10 +256,11 @@ function go(n){
 }
 function setWho(w){draft.who=w;[...$('whoSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w))}
 function openEditor(p,opts={}){
- const N=state.names;fromLetter=!!opts.fromLetter;
+ const N=state.names;
  /* each phone only ever seals its owner's side; a promise already carrying it just needs sending */
  const side=opts.side||state.me||'a';
  if(p&&hasMark(p,side)&&!hasMark(p,other(side))){sendForSeal(p);return}
+ fromLetter=!!opts.fromLetter||!!(p&&hasMark(p,other(side))); // the words are settled once the other one sealed them
  draft=p?{...p}:{id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),kept:false,who:state.me||'a',text:'',note:'',isNew:true};
  $('whoSeg').innerHTML=[['a',N.a],['b',N.b]].map(([v,t])=>`<button type="button" data-w="${v}">${esc(t)}</button>`).join('');
  const sv=readDraft();let restored=false;
@@ -271,12 +274,13 @@ $('whoSeg').onclick=e=>{const b=e.target.closest('button');if(b){setWho(b.datase
 function readStep1(){const t=$('ptext').value.trim();if(!t){$('ptext').focus();$('ptext').animate?.([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240});return false}draft.text=t;return true}
 function upsert(d){
  d={...d};delete d.isNew;const was=state.list.find(q=>q.id===d.id);
- const nowSealed=sealed(d)&&!(was&&sealed(was));if(nowSealed&&!d.sealedAt)d.sealedAt=Date.now();
- if(was)Object.assign(was,d);else state.list.push(d);save();clearDraft(d.id);fresh=d.id;if(nowSealed)emit('sealed',{promise:was||d});return{p:was||d,nowSealed};
+ const already=!!was&&sealed(was);if(was)Object.assign(was,d);else state.list.push(d);
+ const p=was||d,nowSealed=sealed(p)&&!already;if(nowSealed&&!p.sealedAt)p.sealedAt=Date.now(); // checked after merging: the other seal may have arrived while I was stamping
+ state.gone=state.gone.filter(id=>id!==d.id);save();clearDraft(d.id);fresh=d.id;if(nowSealed)emit('sealed',{promise:p});return{p,nowSealed};
 }
 function finish(after){
  const {p,nowSealed}=upsert(draft);draft=null;closeOverlay($('ed'));
- if(nowSealed){ceremony(p,{notify:true});return} // the other one of us hears about it // the stage covers home; closeStage renders it
+ if(nowSealed){window.Mailbox?.sync();ceremony(p,{notify:true});return} // the other one of us hears about it // the stage covers home; closeStage renders it
  render();if(after==='send')sendForSeal(p);
 }
 $('edClose').onclick=()=>closeOverlay($('ed'));
@@ -316,6 +320,7 @@ $('dlYes').onclick=()=>{if(!delId)return;const id=delId;delId=null;closeOverlay(
 /* tear-up is held for 5 s; it only becomes final (photo, queued sends) after that */
 let bin=null,binT=0;
 function finalize(){clearTimeout(binT);const t=bin||state.trash;bin=null;if(!t)return;delete state.trash;clearDraft(t.p.id);
+ if(t.p.mA||t.p.mB)state.gone=[...state.gone.filter(id=>id!==t.p.id),t.p.id].slice(-300); // so the other phone hears, and it never comes back from there
  state.outbox=state.outbox.filter(m=>(m.msg?.tag||m.tag)!=='p-'+t.p.id);save();window.Store?.del('photo:'+t.p.id);emit('deleted',{promise:t.p})}
 function tearUp(id){
  finalize();const i=state.list.findIndex(p=>p.id===id);if(i<0)return;
@@ -342,29 +347,34 @@ async function shareLetter(p,why){
 
 /* ---------- push lives in js/sync.js ---------- */
 const paired=()=>!!window.Sync?.paired();
+const linked=()=>!!window.Sync?.linked(); // the other phone reads the same mailbox
 const linkHandlers={};
 const addLinkHandler=(name,fn)=>{linkHandlers[name]=fn};
 
 /* ---------- letters ---------- */
 function sendForSeal(p){
  const me=state.me||'a',to=state.names[other(me)],tk=openStage(`Send it to ${to}`,`My seal is on. Once ${to} adds the other, it’s ours forever.`);
- makeEnv(p,'closed');
+ makeEnv(p,'closed');window.Mailbox?.sync(); // straight into the shared mailbox, before the notification goes out
  const fallback=[[`Share with ${to} 💌`,'gold',()=>shareLetter(p,'sign')],['Later','ghost',closeStage]];
+ const inBook=()=>{$('stH').textContent='Sent ♥';$('stP').textContent=`It’s in ${to}’s book, waiting for that second seal.`;actions([['Done','gold',closeStage],['Share link too','ghost',()=>shareLetter(p,'sign')]])};
+ if(!paired()&&linked()){actions([['Sending…','gold',()=>{}],['Later','ghost',closeStage]]);Mailbox.sync().then(ok=>{if(tk!==stageTok)return;if(ok)inBook();else actions(fallback)});return}
  if(!paired()){$('stP').textContent=`My seal is on. Our phones aren’t paired yet, so ${to} can’t be notified. Share it as a link instead.`;actions(fallback);return}
  actions([['Sending…','gold',()=>{}],['Later','ghost',closeStage]]);
  Sync.send({title:`💌 ${state.names[me]} sent you a promise to seal`,body:`“${p.text.slice(0,90)}”`,url:linkFor(p),tag:'p-'+p.id}).then(r=>{
   if(tk!==stageTok)return;
   if(r.ok){$('stH').textContent='Sent ♥';$('stP').textContent=`${to} got a notification. Now it just needs that second seal.`;actions([['Done','gold',closeStage],['Share link too','ghost',()=>shareLetter(p,'sign')]])}
   else if(r.queued){$('stH').textContent='Saved to send';$('stP').textContent=`No connection right now. ${to} gets it as soon as you're back online ♥`;actions([['Done','gold',closeStage],['Share link instead','ghost',()=>shareLetter(p,'sign')]])}
+  else if(linked()&&Mailbox.status==='ok')inBook();
   else{toast('Could not send a notification. Share the link instead');actions(fallback)}});
 }
 function readLetter(str){const m=/#letter=([A-Za-z0-9_-]+)/.exec(str||'');if(!m)return null;try{const o=JSON.parse(b64u.dec(m[1]));if(!o||!o.id||typeof o.t!=='string')return null;return unpack(o)}catch(e){return null}}
-function mergeLetter(L){
+function mergeLetter(L,batch){
  let p=state.list.find(q=>q.id===L.p.id);
  if(!p){p={...L.p};for(const k of['mA','mB','sealedAt'])if(!p[k])delete p[k];state.list.push(p)}
  else{for(const k of['mA','mB'])if(L.p[k]&&!hasMark(p,k[1].toLowerCase()))p[k]=L.p[k]}
  if(sealed(p)&&!p.sealedAt)p.sealedAt=L.p.sealedAt||Date.now();
- save();return p;
+ if(!batch){state.gone=state.gone.filter(id=>id!==p.id);save()}
+ return p;
 }
 
 /* the stage */
@@ -424,7 +434,7 @@ async function ceremony(p,opts={}){
  burst(innerWidth/2,innerHeight*.5,26);
  $('stH').textContent='Sealed forever';$('stP').textContent=`${state.names.a} & ${state.names.b} · ${fmt(p.sealedAt||Date.now())}`;
  const to=state.names[other(state.me||'a')];
- actions([[`Send to ${to} 💌`,'gold',()=>shareLetter(p,'sealed')],['Done','ghost',closeStage]]);
+ actions(opts.notify&&(paired()||linked())?[['Done','gold',closeStage],['Share link too','ghost',()=>shareLetter(p,'sealed')]]:[[`Send to ${to} 💌`,'gold',()=>shareLetter(p,'sealed')],['Done','ghost',closeStage]]);
  if(opts.notify&&paired())Sync.send({title:'Sealed forever ♥',body:`${state.names[state.me||'a']} sealed your promise`,url:linkFor(p),tag:'p-'+p.id}).then(r=>{if(tk===stageTok&&(r.ok||r.queued))toast(r.ok?`${to} was notified ♥`:`${to} will be told when you're back online`)});
 }
 function viewSealed(p){
@@ -433,7 +443,7 @@ function viewSealed(p){
  let opened=false;
  const doOpen=async()=>{if(opened)return;opened=true;$('ehost').onclick=null;$('tapHint').textContent='';try{await env.open()}catch(e){}fitEnv();
   if(tk!==stageTok)return;
-  actions([[p.kept?'✓ Kept':'Mark as kept ♥','gold',e=>{p.kept=!p.kept;if(p.kept)p.keptAt=Date.now();save();e.target.textContent=p.kept?'✓ Kept':'Mark as kept ♥';if(p.kept){sfx('kept');const r=e.target.getBoundingClientRect();burst(r.left+r.width/2,r.top,16)}env?.setKept?.(p.kept);emit('kept',{promise:p,kept:p.kept})}],
+  actions([[p.kept?'✓ Kept':'Mark as kept ♥','gold',e=>{p.kept=!p.kept;p.keptT=Date.now();if(p.kept)p.keptAt=p.keptT;save();e.target.textContent=p.kept?'✓ Kept':'Mark as kept ♥';if(p.kept){sfx('kept');const r=e.target.getBoundingClientRect();burst(r.left+r.width/2,r.top,16)}env?.setKept?.(p.kept);emit('kept',{promise:p,kept:p.kept})}],
    ['Share 💌','ghost',()=>shareLetter(p,'sealed')],['Tear up','ghost',()=>askTearUp(p)]]);emit('view',{promise:p,extra:extraSlot(),received:false})};
  $('ehost').onclick=doOpen;
  actions([['Open the envelope','gold',doOpen]]);
@@ -468,7 +478,7 @@ let draining=null;
 function drainInbox(){
  if(!window.caches)return Promise.resolve();
  return draining||(draining=(async()=>{try{const box=await caches.open('mp-inbox');for(const k of await box.keys()){const r=await box.match(k),u=r&&await r.text();await box.delete(k);if(!u)continue;
-   const L=/#letter=/.test(u)&&readLetter(u);if(L){mergeLetter(L);render()}else handleUrl(u,{fromPush:true})}}catch(e){}draining=null})());
+   const L=/#letter=/.test(u)&&readLetter(u);if(L){if(!state.gone.includes(L.p.id)){mergeLetter(L);render()}}else handleUrl(u,{fromPush:true})}}catch(e){}draining=null})());
 }
 function handleUrl(str,opts={}){
  const m=LINK.exec(str||'');if(!m)return false;
@@ -527,8 +537,8 @@ addEventListener('DOMContentLoaded',()=>{
  navigator.serviceWorker?.addEventListener('message',e=>{const d=e.data||{};
   const u=String(d.letter||d.url||'');if(!u)return;
   const quiet=/#(react|opened)=/.test(u); // small news: apply it even mid-task
-  if(d.type==='push'&&stack.length&&!quiet){toast('💌 A new message arrived. Tap the notification');return} // never interrupt someone mid-stamp
-  handleUrl(u,{fromPush:d.type==='push'})});
+  if(d.type==='push'&&stack.length&&!quiet){toast('💌 Something new from '+state.names[other(state.me||'a')]);drainInbox();window.Mailbox?.sync();return} // never interrupt someone mid-stamp: it is merged quietly
+  handleUrl(u,{fromPush:d.type==='push'});drainInbox()}); // the service worker kept a copy: used up now
  navigator.serviceWorker?.startMessages?.();
  emit('ready');
  drainInbox();document.addEventListener('visibilitychange',()=>{if(!document.hidden)drainInbox()});

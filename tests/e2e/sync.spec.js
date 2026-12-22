@@ -25,15 +25,15 @@ function fakePush({ tag, granted }) {
 }
 
 async function relay(page, opts = {}) {
-  const r = { send: [], couple: [], leave: [], mode: 'ok', coupleStatus: 200, partner: null, ...opts };
+  const r = { send: [], sync: [], leave: [], mode: 'ok', syncStatus: 200, ...opts };
   await page.route(RELAY + '/**', async (route) => {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'content-type': 'application/json' };
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     const body = JSON.parse(req.postData() || '{}'), path = new URL(req.url()).pathname;
     const reply = (status, j) => route.fulfill({ status, headers, body: JSON.stringify(j) });
-    if (path === '/couple/leave') { r.leave.push(body); return reply(200, { ok: true }); }
-    if (path === '/couple') { r.couple.push(body); return reply(r.coupleStatus, r.coupleStatus === 200 ? { ok: true, partner: r.partner } : { ok: false, error: 'not found' }); }
+    if (path === '/sync/leave') { r.leave.push(body); return reply(200, { ok: true }); }
+    if (path === '/sync') { r.sync.push(body); return reply(r.syncStatus, r.syncStatus === 200 ? { ok: true, items: [], cursor: 0, more: false } : { ok: false, error: 'not found' }); }
     r.send.push({ ...body, key: req.headers()['x-app-key'] });
     if (r.mode === 'offline') return route.abort();
     if (r.mode === '401') return reply(401, { ok: false });
@@ -45,7 +45,7 @@ async function relay(page, opts = {}) {
 }
 const pairedData = (extra = {}, push = {}) => ({
   names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, me: 'a', list: [sealedPromise('s1', 'to always share')],
-  push: { mySub: sub('A'), partnerSub: sub('B'), relay: { url: RELAY, key: KEY }, announced: true, ...push }, couple: 'c'.repeat(32), ...extra,
+  push: { mySub: sub('A'), partnerSub: sub('B'), relay: { url: RELAY, key: KEY }, announced: true, hello: true, ...push }, couple: 'c'.repeat(32), ...extra,
 });
 const open = async (page, data, { granted = true } = {}) => boot(page, { data, extraInit: `(${fakePush})(${JSON.stringify({ tag: 'A', granted })})` });
 const settings = async (page) => { await page.click('#setBtn'); await expect(page.locator('#pushState')).toBeVisible(); await page.waitForTimeout(400); };
@@ -97,23 +97,22 @@ test('gone partner: marked once, nothing more is sent, Re-pair clears it', async
   expect(await send(page)).toMatchObject({ ok: true });
 });
 
-test('gone partner: a newer subscription on the relay is used at once', async ({ page }) => {
-  const r = await relay(page, { mode: 'gone' });
-  await open(page, pairedData({}, { relayPartner: sub('B').endpoint }));
-  r.partner = sub('B2');
+test('an older relay without a mailbox: notifications work as before', async ({ page }) => {
+  const r = await relay(page, { syncStatus: 404 });
+  await open(page, pairedData());
   expect(await send(page)).toMatchObject({ ok: true });
-  expect((await state(page)).push.partnerSub.endpoint).toContain('fake-B2');
+  expect(await page.evaluate(() => Sync.linked())).toBe(false);
+  await settings(page); await expect(page.locator('#pushState')).toContainText('Paired with Amazing Jan ✓');
+  expect(r.send).toHaveLength(1);
 });
 
-test('launch re-subscribes a changed subscription, tells the partner once and registers the couple', async ({ page }) => {
+test('launch re-subscribes a changed subscription, tells the partner once', async ({ page }) => {
   const r = await relay(page);
   await open(page, pairedData({}, { mySub: sub('OLD') }));
   await expect.poll(() => r.send.length).toBe(1);
   expect(r.send[0].tag).toBe('pair');
   expect(dec(r.send[0].url)).toMatchObject({ w: 'a', b: 1, c: 'c'.repeat(32), s: { endpoint: sub('A').endpoint } });
   await expect.poll(async () => (await state(page)).push.announced).toBe(true);
-  await expect.poll(() => r.couple.length).toBeGreaterThan(0);
-  expect(r.couple[0]).toMatchObject({ couple: 'c'.repeat(32), who: 'a', subscription: { endpoint: sub('A').endpoint } });
   await page.reload(); await page.waitForFunction(() => window.Sync);
   await page.waitForTimeout(400);
   expect(r.send.length).toBe(1);
@@ -146,7 +145,8 @@ test('unpair needs two taps, leaves the relay record and clears the queue', asyn
   await expect(page.locator('#unpairBtn')).toBeHidden();
   const s = await state(page);
   expect(s.push.partnerSub).toBeUndefined(); expect(s.couple).toBe(''); expect(s.push.mySub).toBeTruthy(); expect(s.push.relay).toBeTruthy();
-  await expect.poll(() => r.leave).toEqual([{ couple: 'c'.repeat(32), who: 'a' }]);
+  await expect.poll(() => r.leave).toHaveLength(1);
+  expect(r.leave[0].box).toMatch(/^[0-9a-f]{64}$/);
 });
 
 

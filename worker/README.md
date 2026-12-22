@@ -6,20 +6,20 @@ Code: `worker.js` (ES module, no dependencies).
 |---|---|---|
 | Secrets | `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `APP_KEY` | all pushes |
 | Secret, optional | `APP_KEYS` (comma-separated) | accepting a second key while rotating |
-| KV namespace binding | `COUPLES` | daily and anniversary reminders, self-repairing pairing |
-| Cron trigger | `*/5 * * * *` | daily and anniversary reminders |
+| D1 database binding | `DB` (database `promises-mailbox`, tables in `schema.sql`) | the shared mailbox that keeps both phones the same |
+| Cron trigger | `17 21 * * *` | deleting mailbox rows older than 30 days |
 
-Secrets are set in the dashboard and never committed. Without `COUPLES` the relay still sends pushes; the app says the relay needs updating if a reminder is switched on.
+Secrets are set in the dashboard and never committed. Without `DB` the relay still sends pushes and `/sync` answers 501.
 
-## Deploy from an iPhone
+## Deploy
 
-1. Cloudflare dashboard → **Storage & Databases** → **KV** → **Create namespace**, name it `promises-couples`.
-2. **Workers & Pages** → `promises-push` → **Settings** → **Bindings** → **Add** → **KV namespace**. Variable name `COUPLES`, namespace `promises-couples`. **Deploy**.
-3. Same Worker → **Edit code** → select all, paste the whole of `worker.js` → **Deploy**.
-4. **Settings** → **Triggers** (or **Trigger events**) → **Cron Triggers** → **Add** → `*/5 * * * *`.
-5. Open `https://promises-push.aravind-promises.workers.dev/health`. You should see `{"ok":true,"configured":true,"reminders":true}`.
+With a computer: `cd worker && npx wrangler deploy`. For a new account first run `npx wrangler d1 create promises-mailbox`, put its id in `wrangler.toml`, then `npx wrangler d1 execute promises-mailbox --remote --file schema.sql`.
 
-With a computer: put the namespace id in `wrangler.toml`, then `cd worker && npx wrangler deploy`.
+In the dashboard: **Workers & Pages** → `promises-push` → **Edit code** → select all, paste the whole of `worker.js` → **Deploy**. Bindings, secrets and the cron stay as they are.
+
+Then open `https://promises-push.aravind-promises.workers.dev/health`. You should see `{"ok":true,"configured":true,"mailbox":true}`.
+
+Roll back: dashboard → `promises-push` → **Deployments** → the earlier version → **Rollback**. The app keeps working with it, without the mailbox.
 
 ## Rotating the app key (no downtime)
 
@@ -33,7 +33,6 @@ A pairing link can only change the key for the relay address the phone already u
 
 ## Limits
 
-* `/send` 30 requests and `/couple` 20 requests per minute per IP address (best effort, per Worker instance).
-* KV free plan: the app writes only when a subscription or reminder setting changes; the cron does one `list` per tick (288 per day, limit 1000).
-* Stored per couple: the two push subscriptions and reminder settings (time, on/off, "together since" date). No promise text, no names.
-* Reminders are in India time (IST), in 5-minute steps.
+* `/send` 30 and `/sync` 120 requests per minute per IP address (best effort, per Worker instance).
+* D1 free plan: 5 million rows read and 100,000 rows written a day. An open app asks every 8 seconds (450 requests an hour of the 100,000 a day on the free plan) and reads only new rows; it writes only what changed.
+* Stored: random ids, hashes, and ciphertext made on the phones. No promise text, names or subscriptions in readable form.

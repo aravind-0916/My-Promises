@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const H = require('./helpers');
-const { boot, shot, expectClean, stamp, writePromise, actionBtn, ceremonyDone, openEnvelope, state, sealedPromise } = H;
+const { sealOtherSide, boot, shot, expectClean, stamp, writePromise, actionBtn, ceremonyDone, openEnvelope, state, sealedPromise } = H;
 
 const seeded = (list = [sealedPromise('s1', 'to always share the last bite')]) => ({ names: { a: 'Aravi', b: 'Amazing Jan' }, seals: { a: 'ARAV', b: 'JAN' }, since: '2024-02-14', me: 'a', code: '', list });
 
@@ -32,9 +32,8 @@ test.describe('create and seal', () => {
     await stamp(page, 'A');
     await shot(page, '04-editor-stamped', info);
     await page.click('#s2Next');
-    await expect(page.locator('#edTitle')).toHaveText('Amazing Jan seals');
-    await stamp(page, 'B');
-    await page.click('#s3Next');
+    await expect(page.locator('#stH')).toHaveText('Send it to Amazing Jan');
+    await sealOtherSide(page);
     await expect(page.locator('#stage')).toBeVisible();
     await shot(page, '05-ceremony-start', info);
     await ceremonyDone(page);
@@ -160,11 +159,11 @@ test.describe('draft', () => {
     await expect(card).toContainText('Waiting for Amazing Jan');
     await shot(page, '11-home-draft', info);
     await page.click('#list .item');
+    await page.click('#s1Next');
     await expect(page.locator('#edTitle')).toHaveText('Aravi seals');
     await stamp(page, 'A');
     await page.click('#s2Next');
-    await stamp(page, 'B');
-    await page.click('#s3Next');
+    await sealOtherSide(page);
     await ceremonyDone(page);
     await actionBtn(page, 'Done').click();
     await expect(page.locator('#list .sealedCard')).toHaveCount(1);
@@ -180,11 +179,9 @@ test.describe('send for seal (two phones)', () => {
     await page.click('#s1Next');
     await stamp(page, 'A');
     await page.click('#s2Next');
-    await expect(page.locator('#edTitle')).toHaveText('Amazing Jan seals');
-    await page.click('#s3Send'); // "Send to Jan"
     await expect(page.locator('#stH')).toHaveText('Send it to Amazing Jan');
     await shot(page, '12-send-for-seal', info);
-    await actionBtn(page, 'Send to Amazing Jan').click();
+    await actionBtn(page, 'Share with Amazing Jan').click();
     await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
     const linkA = await page.evaluate(() => window.__shared[0].url);
     expect(linkA).toContain('#letter=');
@@ -204,8 +201,8 @@ test.describe('send for seal (two phones)', () => {
     await expect(jan.locator('#edTitle')).toHaveText('Amazing Jan seals');
     expect((await state(jan)).me).toBe('b');
     await stamp(jan, 'B');
-    await expect(jan.locator('#s3Next')).toHaveText('Seal forever ♥');
-    await jan.click('#s3Next');
+    await expect(jan.locator('#s3Next')).toHaveText('Seal it ♥');
+    await jan.click('#s3Next'); await jan.click('#scYes');
     await ceremonyDone(jan);
     await actionBtn(jan, 'Send to Aravi').click();
     await expect.poll(() => jan.evaluate(() => window.__shared.length)).toBe(1);

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { boot, stamp, writePromise, actionBtn, ceremonyDone } = require('./helpers');
+const { sealOtherSide, boot, stamp, writePromise, actionBtn, ceremonyDone } = require('./helpers');
 
 test('no long task over 50 ms while stamping and during the ceremony; animations are transform/opacity only', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'PerformanceObserver longtask is Chromium-only');
@@ -7,7 +7,7 @@ test('no long task over 50 ms while stamping and during the ceremony; animations
   // boot is measured separately (PERF.md): the first layout of the page is one task of its own
   await page.waitForTimeout(500); await page.evaluate(() => { window.__long.length = 0; });
   await writePromise(page, 'to be kind');
-  await page.click('#s1Next'); await stamp(page, 'A'); await page.click('#s2Next'); await stamp(page, 'B'); await page.click('#s3Next');
+  await page.click('#s1Next'); await stamp(page, 'A'); await page.click('#s2Next'); await sealOtherSide(page);
   await ceremonyDone(page);
   const long = await page.evaluate(() => window.__long);
   console.log('long tasks (ms):', JSON.stringify(long));
@@ -29,9 +29,10 @@ test('CPU x4: splash, home, sheet and stamping stay within budget; ceremony does
   expect(await worst(), 'home with balloons').toBeLessThanOrEqual(50);
   await writePromise(page, 'to be kind');
   expect(await worst(), 'sheet open').toBeLessThanOrEqual(90);
-  await page.click('#s1Next'); await stamp(page, 'A'); await worst(); await page.click('#s2Next'); await page.waitForTimeout(500); await worst();
+  await page.click('#s1Next'); await stamp(page, 'A'); await worst(); await page.click('#s2Next'); await page.click('#sact button:has-text("Later")');
+  await page.evaluate(() => { MP.state.me = 'b'; MP.save(); MP.render(); }); await page.click('#list [data-edit]'); await page.waitForTimeout(500); await worst();
   await stamp(page, 'B');
   expect(await worst(), 'stamping').toBeLessThanOrEqual(50);
-  await page.click('#s3Next'); await ceremonyDone(page);
+  await page.click('#s3Next'); await page.click('#scYes'); await ceremonyDone(page);
   expect(await worst(), 'ceremony ceiling').toBeLessThanOrEqual(150);
 });

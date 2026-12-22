@@ -66,7 +66,7 @@ function loadCache() {
     addEventListener: (n, f) => (handlers[n] = f), skipWaiting: () => state.skipped++,
   };
   class Req { constructor(url, o = {}) { this.url = url; this.cache = o.cache; } }
-  const caches = { open: async () => cache, keys: async () => ['my-promises-v16', 'my-promises-v17', 'another-app'], delete: async (k) => state.deleted.push(k) };
+  const caches = { open: async () => cache, keys: async () => ['my-promises-v17', 'my-promises-v18', 'another-app'], delete: async (k) => state.deleted.push(k) };
   vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self, caches, fetch: async (r) => 'network:' + r.url, URL, Request: Req, console });
   return { handlers, store, added, state };
 }
@@ -78,7 +78,7 @@ test('install precaches every app file fresh, and does not skip waiting', async 
   assert.equal(state.skipped, 0);
   assert.ok(added.every((r) => r.cache === 'reload'));
   const paths = added.map((r) => r.url.slice(ROOT.length));
-  for (const f of ['', 'index.html', 'app.js', 'sound.js', 'envelope.js', 'js/splash.js', 'js/motion.js', 'js/store.js', 'js/art.js', 'js/art-worker.js', 'js/fx.js', 'js/sync.js', 'js/ux.js', 'js/features.js', 'js/debug.js', 'manifest.json']) assert.ok(paths.includes(f), f);
+  for (const f of ['', 'index.html', 'app.js', 'sound.js', 'envelope.js', 'js/splash.js', 'js/motion.js', 'js/store.js', 'js/art.js', 'js/art-worker.js', 'js/fx.js', 'js/mailbox.js', 'js/sync.js', 'js/ux.js', 'js/features.js', 'js/debug.js', 'manifest.json']) assert.ok(paths.includes(f), f);
   for (const f of fs.readdirSync(new URL('../fonts', import.meta.url))) if (f.endsWith('.woff2')) assert.ok(paths.includes('fonts/' + f), f);
 });
 
@@ -92,7 +92,7 @@ test('every precached file exists (one missing file would fail the whole install
 test('activate deletes only old versions of this app', async () => {
   const { handlers, state } = loadCache();
   await waitable(handlers.activate, {});
-  assert.deepEqual(state.deleted, ['my-promises-v16']);
+  assert.deepEqual(state.deleted, ['my-promises-v17']);
 });
 
 test('cache first for app files; navigations ignore the query; relay and other requests go to the network', async () => {
